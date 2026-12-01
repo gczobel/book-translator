@@ -7,7 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from book_translator.claude_code_adapter import BackendUnavailableError, ClaudeCodeAdapter
+from book_translator.claude_code_adapter import (
+    BackendUnavailableError,
+    ClaudeCodeAdapter,
+    WindowUsage,
+    parse_endpoint,
+    parse_status,
+)
 from book_translator.llm import LLMRequest, ModelRefusedError
 
 
@@ -24,8 +30,24 @@ def make_request(**overrides: object) -> LLMRequest:
     return LLMRequest(**fields)  # type: ignore[arg-type]
 
 
-def stub(tmp_path: Path, reply: dict[str, object], code: int = 0) -> Path:
-    """A fake `claude` that records how it was called and prints `reply` as JSON."""
+def stub(
+    tmp_path: Path, reply: dict[str, object], code: int = 0, percent: float | None = 6.0
+) -> Path:
+    """A fake `claude` that records how it was called and prints a stream-json answer."""
+    events: list[dict[str, object]] = []
+    if percent is not None:
+        events.append(
+            {
+                "type": "rate_limit_event",
+                "rate_limit_info": {
+                    "status": "allowed",
+                    "unifiedWindows": {
+                        "five_hour": {"utilization": percent / 100, "resetsAt": 1796163000}
+                    },
+                },
+            }
+        )
+    events.append({"type": "result", **reply})
     script = tmp_path / "claude"
     script.write_text(
         "#!/usr/bin/env python3\n"
@@ -36,8 +58,9 @@ def stub(tmp_path: Path, reply: dict[str, object], code: int = 0) -> Path:
         "    system = open(args[args.index('--system-prompt-file') + 1]).read()\n"
         "record = {'args': args, 'stdin': sys.stdin.read(), 'system': system,\n"
         "          'cwd': os.getcwd(), 'has_key': 'ANTHROPIC_API_KEY' in os.environ}\n"
-        f"open({str(tmp_path / 'call.json')!r}, 'w').write(json.dumps(record))\n"
-        f"print(json.dumps({reply!r}))\n"
+        f"open({str(tmp_path / 'calls.jsonl')!r}, 'a').write(json.dumps(record) + '\\n')\n"
+        f"for event in {events!r}:\n"
+        "    print(json.dumps(event))\n"
         f"sys.exit({code})\n"
     )
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
@@ -57,9 +80,13 @@ GOOD = {
 }
 
 
+def calls(tmp_path: Path) -> list[dict[str, object]]:
+    lines = (tmp_path / "calls.jsonl").read_text().splitlines()
+    return [json.loads(line) for line in lines]
+
+
 def seen(tmp_path: Path) -> dict[str, object]:
-    call: dict[str, object] = json.loads((tmp_path / "call.json").read_text())
-    return call
+    return calls(tmp_path)[-1]  # the real call: a probe, if any, comes first
 
 
 def test_it_returns_the_text_and_every_input_token_counted(tmp_path: Path) -> None:
@@ -141,3 +168,114 @@ def test_a_missing_cli_is_explained(tmp_path: Path) -> None:
 
     with pytest.raises(BackendUnavailableError, match="claude"):
         adapter.complete(make_request(), "key", 0)
+
+
+def test_the_first_call_probes_the_window_then_reuses_what_each_call_reports(
+    tmp_path: Path,
+) -> None:
+    adapter = ClaudeCodeAdapter(command=str(stub(tmp_path, GOOD)), fallbacks=())
+
+    adapter.complete(make_request(), "key", 0)
+    adapter.complete(make_request(), "key", 1)
+
+    assert [c["stdin"] for c in calls(tmp_path)] == ["ok", "Hola.", "Hola."]
+
+
+def test_the_run_pauses_at_the_line_without_sending_the_source(tmp_path: Path) -> None:
+    adapter = ClaudeCodeAdapter(command=str(stub(tmp_path, GOOD, percent=50.0)), pause_at=50)
+
+    with pytest.raises(BackendUnavailableError, match="50%.*pause line.*2026"):
+        adapter.complete(make_request(), "key", 0)
+
+    assert [c["stdin"] for c in calls(tmp_path)] == ["ok"]  # only the probe
+
+
+def test_a_later_call_that_reports_a_high_window_stops_the_next_one(tmp_path: Path) -> None:
+    script = stub(tmp_path, GOOD, percent=49.0)
+    adapter = ClaudeCodeAdapter(command=str(script), pause_at=50)
+    adapter.complete(make_request(), "key", 0)
+    stub(tmp_path, GOOD, percent=55.0)  # the next calls report more use
+
+    adapter.complete(make_request(), "key", 1)  # passes, and learns 55%
+    with pytest.raises(BackendUnavailableError, match="55%"):
+        adapter.complete(make_request(), "key", 2)
+
+
+def test_a_missing_reading_never_stops_the_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    adapter = ClaudeCodeAdapter(command=str(stub(tmp_path, GOOD, percent=None)), fallbacks=())
+
+    adapter.complete(make_request(), "key", 0)
+    adapter.complete(make_request(), "key", 1)
+
+    assert capsys.readouterr().err.count("no way of reading the plan usage") == 1
+
+
+def test_a_line_of_zero_turns_the_pause_off_and_skips_the_probe(tmp_path: Path) -> None:
+    adapter = ClaudeCodeAdapter(command=str(stub(tmp_path, GOOD, percent=99.0)), pause_at=0)
+
+    assert adapter.complete(make_request(), "key", 0).text
+    assert [c["stdin"] for c in calls(tmp_path)] == ["Hola."]
+
+
+def test_without_a_stream_reading_the_first_fallback_that_answers_is_used(tmp_path: Path) -> None:
+    asked: list[str] = []
+
+    def endpoint() -> WindowUsage | None:
+        asked.append("endpoint")
+        return None
+
+    def powernap() -> WindowUsage | None:
+        asked.append("powernap")
+        return WindowUsage(70.0, "5pm")
+
+    adapter = ClaudeCodeAdapter(
+        command=str(stub(tmp_path, GOOD, percent=None)), fallbacks=(endpoint, powernap)
+    )
+
+    with pytest.raises(BackendUnavailableError, match="70%"):
+        adapter.complete(make_request(), "key", 0)
+
+    assert asked == ["endpoint", "powernap"]
+
+
+def test_the_stream_reading_comes_before_any_fallback(tmp_path: Path) -> None:
+    def never() -> WindowUsage | None:
+        raise AssertionError("a fallback was asked though the stream had a reading")
+
+    adapter = ClaudeCodeAdapter(command=str(stub(tmp_path, GOOD)), fallbacks=(never,))
+
+    assert adapter.complete(make_request(), "key", 0).text
+
+
+def test_the_documented_field_is_read_before_the_unified_block(tmp_path: Path) -> None:
+    from book_translator.claude_code_adapter import _window_of
+
+    event: dict[str, object] = {
+        "rate_limit_info": {
+            "rateLimitType": "five_hour",
+            "utilization": 0.8,
+            "resetsAt": 1796163000,
+            "unifiedWindows": {"five_hour": {"utilization": 0.1}},
+        }
+    }
+
+    window = _window_of(event)
+
+    assert window is not None
+    assert round(window.percent) == 80
+
+
+def test_the_endpoint_answer_is_read_in_both_shapes() -> None:
+    limits = {"limits": [{"kind": "session", "percent": 42, "resets_at": "2026-12-02T00:00Z"}]}
+    assert parse_endpoint(limits) == WindowUsage(42.0, "2026-12-02T00:00Z")
+    old = {"five_hour": {"utilization": 7, "resets_at": "x"}}
+    assert parse_endpoint(old) == WindowUsage(7.0, "x")
+    assert parse_endpoint({"nothing": 1}) is None
+
+
+def test_the_powernap_status_line_is_read() -> None:
+    text = "enabled: True\n5h window: 6%  (source: endpoint, resets 2026-12-02 12:10AM IST)\n"
+    assert parse_status(text) == WindowUsage(6.0, "2026-12-02 12:10AM IST")
+    assert parse_status("5h window: unknown%  (source: unavailable, resets unknown)") is None

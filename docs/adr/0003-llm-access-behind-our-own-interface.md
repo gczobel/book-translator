@@ -26,3 +26,7 @@ $10), with a cost estimate before it starts and a hard stop when the cap is reac
   It is for personal use only: Anthropic's terms bar products from routing requests through plan
   credentials, and its plan limits (or a paused change to how `claude -p` is billed) can stop a
   run, which then resumes from the cache. The API key stays the supported route.
+  To leave room for other work, `run --pause-at` (default 50) stops the run when the plan's 5-hour
+  window reaches that percent. The window is read from the CLI's own `rate_limit_event`, then from
+  the plan's usage endpoint, then from the claude-powernap plugin; if none can be read the run only
+  warns. The endpoint is unpublished and read with the user's own login token.

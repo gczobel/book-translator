@@ -10,7 +10,11 @@ from pathlib import Path
 
 from book_translator import workspace
 from book_translator.budget import CapReachedError, set_cap
-from book_translator.claude_code_adapter import BackendUnavailableError, ClaudeCodeAdapter
+from book_translator.claude_code_adapter import (
+    DEFAULT_PAUSE_AT,
+    BackendUnavailableError,
+    ClaudeCodeAdapter,
+)
 from book_translator.config import (
     DEFAULT_CAP_USD,
     DEFAULT_FIDELITY_RETRIES,
@@ -84,6 +88,14 @@ def _parser() -> argparse.ArgumentParser:
         "--quiet", action="store_true", help="do not print progress lines on stderr"
     )
     run_cmd.add_argument(
+        "--pause-at",
+        type=float,
+        default=DEFAULT_PAUSE_AT,
+        metavar="PERCENT",
+        help="claude-code backend: stop the run when the plan's 5-hour window reaches this percent,"
+        f" read from the claude-powernap plugin (default {DEFAULT_PAUSE_AT:g}; 0 turns it off)",
+    )
+    run_cmd.add_argument(
         "--backend",
         choices=("api", "claude-code"),
         default="api",
@@ -149,7 +161,7 @@ def main(
         if not (args.workspace / workspace.DB_NAME).is_file():
             sys.exit(f"error: not a workspace: {args.workspace}")
         if adapter is None:
-            adapter = _production_adapter(args.backend)
+            adapter = _production_adapter(args.backend, args.pause_at)
             if search is None:
                 search = WikiSearch()
         if args.cap is not None:
@@ -323,9 +335,9 @@ class _ProductionAdapter:
         return self._adapter.complete(request, key, attempt)
 
 
-def _production_adapter(backend: str = "api") -> Adapter:
+def _production_adapter(backend: str = "api", pause_at: float = DEFAULT_PAUSE_AT) -> Adapter:
     if backend == "claude-code":
-        return ClaudeCodeAdapter()
+        return ClaudeCodeAdapter(pause_at=pause_at)
     return _ProductionAdapter()
 
 
