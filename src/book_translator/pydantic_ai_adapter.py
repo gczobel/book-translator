@@ -7,7 +7,7 @@ from pydantic_ai.exceptions import ContentFilterError
 from pydantic_ai.messages import ModelResponse
 from pydantic_ai.models import Model
 
-from book_translator.llm import LLMRequest, ModelRefusedError, RawAnswer
+from book_translator.llm import LLMRequest, ModelRefusedError, RawAnswer, build_instructions
 
 ModelResolver = Callable[[str], Model | str]
 
@@ -43,22 +43,7 @@ class PydanticAIAdapter:
         self._resolve = resolve
 
     def complete(self, request: LLMRequest, key: str, attempt: int) -> RawAnswer:
-        instructions = f"{request.prompt}\n\n{request.bible_slice}"
-        if request.output_schema:
-            instructions += (
-                "\n\nAnswer with a single JSON object and nothing else, valid against this "
-                f"JSON schema:\n{request.output_schema}"
-            )
-        if request.reworded:
-            instructions += (
-                "\n\nKeep every explanation or reason field to one short factual sentence about "
-                "the text itself. Do not describe your own reasoning process."
-            )
-        if request.feedback:
-            instructions += (
-                "\n\nYour previous answer failed validation (validation error below). "
-                f"Fix it:\n{request.feedback}"
-            )
+        instructions = build_instructions(request)
         agent = Agent(self._resolve(request.model), instructions=instructions)
         try:
             result = agent.run_sync(request.source_text)

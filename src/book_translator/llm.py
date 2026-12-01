@@ -135,6 +135,27 @@ class RawAnswer:
     output_tokens: int = 0
 
 
+def build_instructions(request: LLMRequest) -> str:
+    """The system text an adapter sends: prompt, bible slice and the answer-format reminders."""
+    instructions = f"{request.prompt}\n\n{request.bible_slice}"
+    if request.output_schema:
+        instructions += (
+            "\n\nAnswer with a single JSON object and nothing else, valid against this "
+            f"JSON schema:\n{request.output_schema}"
+        )
+    if request.reworded:
+        instructions += (
+            "\n\nKeep every explanation or reason field to one short factual sentence about "
+            "the text itself. Do not describe your own reasoning process."
+        )
+    if request.feedback:
+        instructions += (
+            "\n\nYour previous answer failed validation (validation error below). "
+            f"Fix it:\n{request.feedback}"
+        )
+    return instructions
+
+
 class Adapter(Protocol):
     def complete(self, request: LLMRequest, key: str, attempt: int) -> RawAnswer: ...
 
