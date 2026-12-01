@@ -10,6 +10,7 @@ from pathlib import Path
 
 from book_translator import workspace
 from book_translator.budget import CapReachedError, set_cap
+from book_translator.claude_code_adapter import BackendUnavailableError, ClaudeCodeAdapter
 from book_translator.config import (
     DEFAULT_CAP_USD,
     DEFAULT_FIDELITY_RETRIES,
@@ -82,6 +83,13 @@ def _parser() -> argparse.ArgumentParser:
     run_cmd.add_argument(
         "--quiet", action="store_true", help="do not print progress lines on stderr"
     )
+    run_cmd.add_argument(
+        "--backend",
+        choices=("api", "claude-code"),
+        default="api",
+        help="api: Anthropic API key (default); claude-code: the signed-in `claude` CLI, billed to"
+        " your Claude plan (personal use only; a plan limit stops the run, which resumes later)",
+    )
     status_cmd = sub.add_parser("status", help="show the stage, progress and spend of a workspace")
     status_cmd.add_argument("workspace", type=Path)
     approve_cmd = sub.add_parser("approve", help="approve the waiting review gate")
@@ -141,7 +149,7 @@ def main(
         if not (args.workspace / workspace.DB_NAME).is_file():
             sys.exit(f"error: not a workspace: {args.workspace}")
         if adapter is None:
-            adapter = _production_adapter()
+            adapter = _production_adapter(args.backend)
             if search is None:
                 search = WikiSearch()
         if args.cap is not None:
@@ -157,6 +165,8 @@ def main(
             sys.exit(_invalid_message(exc, args.workspace))
         except ModelRefusedError as exc:
             sys.exit(_refused_message(exc, args.workspace))
+        except BackendUnavailableError as exc:
+            sys.exit(f"stopped: {exc}; nothing is lost, run again to resume")
         print_report(args.workspace)
     elif args.command == "approve":
         _approve(args.workspace, args.choices)
@@ -313,7 +323,9 @@ class _ProductionAdapter:
         return self._adapter.complete(request, key, attempt)
 
 
-def _production_adapter() -> Adapter:
+def _production_adapter(backend: str = "api") -> Adapter:
+    if backend == "claude-code":
+        return ClaudeCodeAdapter()
     return _ProductionAdapter()
 
 

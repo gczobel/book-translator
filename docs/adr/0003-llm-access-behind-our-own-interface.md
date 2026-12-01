@@ -21,4 +21,8 @@ $10), with a cost estimate before it starts and a hard stop when the cap is reac
 ## Consequences
 
 - Swapping pydantic-ai for another library means touching one module.
-- A claude.ai subscription can't be used. The tool needs an API key.
+- By default the tool needs an API key. An optional second adapter (`run --backend claude-code`)
+  calls the signed-in `claude -p` CLI, so the calls count against the user's Claude plan.
+  It is for personal use only: Anthropic's terms bar products from routing requests through plan
+  credentials, and its plan limits (or a paused change to how `claude -p` is billed) can stop a
+  run, which then resumes from the cache. The API key stays the supported route.
