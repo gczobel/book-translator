@@ -348,3 +348,10 @@ def test_extraction_reports_each_chapter_with_the_spend_against_the_cap(
     assert [("1/2" in x, "2/2" in x) for x in lines] == [(True, False), (False, True)]
     assert "$0.01 of $3.00" in lines[0]
     assert "$0.02 of $3.00" in lines[1]
+
+
+def test_the_claude_code_backend_needs_no_api_key() -> None:
+    from book_translator.claude_code_adapter import ClaudeCodeAdapter
+    from book_translator.cli import _production_adapter
+
+    assert isinstance(_production_adapter("claude-code"), ClaudeCodeAdapter)
