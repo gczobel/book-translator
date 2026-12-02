@@ -275,3 +275,15 @@ def test_three_dots_become_an_ellipsis_and_no_full_stop_follows_one_or_a_questio
     assert stored == "Enviar ese… objeto fue un ¿Qué demonios…? Y etc.… sigue."
     assert query(ws, "select rule from typography_changes") == [("ellipsis",)]
     assert normalised(ws, stored, adapter, capsys) == stored  # idempotent
+
+
+def test_a_full_stop_after_an_italic_span_that_ends_in_a_question_mark_is_dropped(
+    book: tuple[Path, CountingAdapter], capsys: pytest.CaptureFixture[str]
+) -> None:
+    ws, adapter = book
+    italic = "OEBPS/ch2.xhtml#1"  # the block with an italic code
+    set_target(ws, italic, 'Pensó en <pc id="1">¿Qué demonios…?</pc>. Un destello.')
+
+    qa(ws, adapter, capsys)
+
+    assert target_text(ws, italic) == 'Pensó en <pc id="1">¿Qué demonios…?</pc> Un destello.'

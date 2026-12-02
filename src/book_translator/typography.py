@@ -314,7 +314,7 @@ def ellipsis(text: str) -> str:
     """Three dots become the ellipsis character; a full stop after …, ? or ! is dropped
     (E1, E2); an abbreviation before … ('etc.…') keeps its own dot."""
     text = re.sub(r"(?<!\.)\.\.\.(?!\.)", "…", text)
-    return re.sub(r"(?<=[…?!])\.(?!\.)", "", text)
+    return re.sub(rf"(?<=[…?!])({CLOSE_CODE}?)\.(?!\.)", r"\1", text)
 
 
 RULES: list[tuple[str, Callable[[str], str]]] = [
