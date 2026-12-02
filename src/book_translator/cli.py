@@ -26,6 +26,7 @@ from book_translator.evaluate.embed import Embedder, EmbeddingsUnavailableError,
 from book_translator.export import (
     EPL_REPORT_NAME,
     REPORT_NAME,
+    EplStyleError,
     ExportError,
     ValidationFailedError,
     export,
@@ -252,6 +253,12 @@ def _export(path: Path) -> None:
     except ValidationFailedError as exc:
         print(exc.report, end="")
         sys.exit("error: epubcheck failed; the report is in " + str(path / REPORT_NAME))
+    except EplStyleError as exc:
+        print(exc.report, end="")
+        sys.exit(
+            "error: the ePubLibre style check found errors. Fix each one in the text (or the "
+            f"stage that wrote it) and export again; the full report is in {path / EPL_REPORT_NAME}"
+        )
     except (
         ExportError,
         EpubcheckNotFoundError,

@@ -49,7 +49,7 @@ def codes(findings: list[EplFinding]) -> set[str]:
 def test_a_clean_book_has_no_text_findings(tmp_path: Path) -> None:
     found = check_epub(epub(tmp_path, "—¿Qué demonios…? —preguntó Ivan.", "Salió de casa."))
 
-    assert {f.code for f in found if f.severity == "error"} <= {"E63"}  # no cover in this tiny book
+    assert [f for f in found if f.severity == "error"] == []
 
 
 def test_typography_slips_are_errors(tmp_path: Path) -> None:

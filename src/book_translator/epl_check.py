@@ -5,8 +5,9 @@ checks of the community ePLValidator, re-implemented here from their plain-Engli
 (the validator's own code is not copied: its licence is non-commercial). The validator itself
 barely looks at prose, so the typography and dialogue rules are ours, taken from the manuals.
 
-`check_epub` returns findings, errors first. Errors break an ePubLibre rule; warnings are for a
-human to look at. `export` writes the report next to the epubcheck one and never blocks on it.
+`check_epub` returns findings, errors first. An error is a text or layout fault the pipeline
+caused and can fix, so `export` fails on it. Metadata, cover and package faults mostly come from
+the source EPUB; they are warnings for the owner to fix in the source. `export` writes the report next to the epubcheck one and never blocks on it.
 """
 
 import re
@@ -170,24 +171,24 @@ def _metadata(zf: zipfile.ZipFile, opf: etree._Element, base: str) -> list[EplFi
     out: list[EplFinding] = []
     meta = opf.find(f"{_OPF}metadata")
     if meta is None:
-        return [EplFinding("E1", "error", "OPF", "no metadata")]
+        return [EplFinding("E1", "warning", "OPF", "no metadata")]
 
     def one(tag: str) -> str:
         return " ".join((meta.findtext(f"{_DC}{tag}") or "").split())
 
     for tag in ("title", "creator", "language", "description"):
         if not one(tag):
-            out.append(EplFinding("E2", "error", f"OPF dc:{tag}", "missing or empty"))
+            out.append(EplFinding("E2", "warning", f"OPF dc:{tag}", "missing or empty"))
     if one("language") and one("language").split("-")[0] not in _LANGUAGES:
         out.append(
-            EplFinding("E2", "error", "OPF dc:language", f"{one('language')!r} not accepted")
+            EplFinding("E2", "warning", "OPF dc:language", f"{one('language')!r} not accepted")
         )
     identifier = one("identifier")
     uuid = identifier.removeprefix("urn:uuid:")
     if not _UUID.fullmatch(uuid):
-        out.append(EplFinding("E4", "error", "OPF BookId", f"{identifier!r} is not a UUID"))
+        out.append(EplFinding("E4", "warning", "OPF BookId", f"{identifier!r} is not a UUID"))
     elif uuid.replace("-", "").strip("0") == "":
-        out.append(EplFinding("E3", "error", "OPF BookId", "the BookId is all zeros"))
+        out.append(EplFinding("E3", "warning", "OPF BookId", "the BookId is all zeros"))
     for creator in meta.findall(f"{_DC}creator"):
         file_as = creator.get(f"{_OPF}file-as") or ""
         if not file_as:
@@ -206,9 +207,11 @@ def _metadata(zf: zipfile.ZipFile, opf: etree._Element, base: str) -> list[EplFi
             (m.get("content") for m in ncx.iter(f"{_NCX}meta") if m.get("name") == "dtb:uid"), None
         )
         if uid and uid != identifier and uid != uuid:
-            out.append(EplFinding("E6", "error", "toc.ncx", "dtb:uid differs from the OPF BookId"))
+            out.append(
+                EplFinding("E6", "warning", "toc.ncx", "dtb:uid differs from the OPF BookId")
+            )
     else:
-        out.append(EplFinding("E88", "error", "toc.ncx", "missing"))
+        out.append(EplFinding("E88", "warning", "toc.ncx", "missing"))
     if opf.find(f"{_OPF}guide") is None:
         out.append(EplFinding("E89", "warning", "OPF", "no <guide>"))
     return out
@@ -312,10 +315,10 @@ def _cover(zf: zipfile.ZipFile, opf: etree._Element, base: str) -> list[EplFindi
         None,
     )
     if cover_id is None:
-        return [EplFinding("E63", "error", "OPF", "no cover declared (<meta name='cover'>)")]
+        return [EplFinding("E63", "warning", "OPF", "no cover declared (<meta name='cover'>)")]
     href = next((i.get("href") for i in opf.iter(f"{_OPF}item") if i.get("id") == cover_id), None)
     if href is None or _join(base, href) not in zf.namelist():
-        return [EplFinding("E64", "error", "OPF", "the declared cover image does not exist")]
+        return [EplFinding("E64", "warning", "OPF", "the declared cover image does not exist")]
     size = _image_size(zf.read(_join(base, href)))
     if size is None:
         return [EplFinding("E29", "warning", href, "cover size could not be read")]
@@ -324,12 +327,12 @@ def _cover(zf: zipfile.ZipFile, opf: etree._Element, base: str) -> list[EplFindi
     if not (_COVER_MIN[0] <= width <= _COVER_MAX[0] and _COVER_MIN[1] <= height <= _COVER_MAX[1]):
         out.append(
             EplFinding(
-                "E27", "error", href, f"cover is {width}x{height}, outside 600x900..1600x2400"
+                "E27", "warning", href, f"cover is {width}x{height}, outside 600x900..1600x2400"
             )
         )
     if abs(height / width - _COVER_RATIO) > 0.02:
         out.append(
-            EplFinding("E28", "error", href, f"cover ratio {height / width:.2f}, expected 1.50")
+            EplFinding("E28", "warning", href, f"cover ratio {height / width:.2f}, expected 1.50")
         )
     return out
 

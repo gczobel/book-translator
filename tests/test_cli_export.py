@@ -168,3 +168,24 @@ def test_the_package_description_is_exported_in_the_target_language(
     with zipfile.ZipFile(ws / "ws.es.epub") as z:
         opf = etree.fromstring(z.read("OEBPS/content.opf"))
     assert [e.text for e in opf.iter(f"{DC}description")] == ["Uno"]
+
+
+def test_an_epublibre_style_error_fails_the_command_and_says_what_to_fix(
+    ws: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from book_translator import export as export_module
+    from book_translator.epl_check import EplFinding
+
+    fake_epubcheck(tmp_path, monkeypatch)
+    bad = EplFinding("E1_dots", "error", "OEBPS/ch1.xhtml p3", "three dots: write …")
+    monkeypatch.setattr(export_module, "check_epub", lambda _path: [bad])
+
+    with pytest.raises(SystemExit) as stop:
+        main(["export", str(ws)])
+
+    assert stop.value.code not in (0, None)
+    assert "E1_dots" in capsys.readouterr().out
+    assert "OEBPS/ch1.xhtml p3" in (ws / "epl-report.txt").read_text()

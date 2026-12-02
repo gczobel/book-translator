@@ -38,6 +38,12 @@ class ValidationFailedError(ExportError):
         self.report = report
 
 
+class EplStyleError(ExportError):
+    def __init__(self, report: str) -> None:
+        super().__init__("ePubLibre style check failed")
+        self.report = report
+
+
 def export(workspace: Path, validator: Validator | None = None) -> Path:
     """Build and validate the translated EPUB; returns its path in the workspace."""
     db = sqlite3.connect(workspace / DB_NAME)
@@ -60,9 +66,12 @@ def export(workspace: Path, validator: Validator | None = None) -> Path:
     source.write(out)
     result = checker.validate(out)
     (workspace / REPORT_NAME).write_text(result.report, encoding="utf-8")
-    (workspace / EPL_REPORT_NAME).write_text(render(check_epub(out)), encoding="utf-8")
+    style = check_epub(out)
+    (workspace / EPL_REPORT_NAME).write_text(render(style), encoding="utf-8")
     if not result.passed:
         raise ValidationFailedError(result.report)
+    if errors := [f for f in style if f.severity == "error"]:
+        raise EplStyleError(render(errors))
     return out
 
 
