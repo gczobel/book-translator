@@ -14,6 +14,7 @@ from book_translator import __version__
 from book_translator.build import SyncEdits, apply_synchronized_edits
 from book_translator.config import STAGE_MODELS
 from book_translator.credits import EPUBLIBRE, Credits, add_credits_page, remove_branding
+from book_translator.epl_check import check_epub, render
 from book_translator.epub import Epub, open_epub
 from book_translator.epubcheck import Validator, locate
 from book_translator.qa import QAFailedError, require_qa_clean, setting
@@ -24,6 +25,7 @@ from book_translator.xmlparse import fromstring
 
 _DC = "{http://purl.org/dc/elements/1.1/}"
 REPORT_NAME = "epubcheck-report.txt"
+EPL_REPORT_NAME = "epl-report.txt"
 
 
 class ExportError(Exception):
@@ -58,6 +60,7 @@ def export(workspace: Path, validator: Validator | None = None) -> Path:
     source.write(out)
     result = checker.validate(out)
     (workspace / REPORT_NAME).write_text(result.report, encoding="utf-8")
+    (workspace / EPL_REPORT_NAME).write_text(render(check_epub(out)), encoding="utf-8")
     if not result.passed:
         raise ValidationFailedError(result.report)
     return out

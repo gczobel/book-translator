@@ -23,7 +23,13 @@ from book_translator.estimate import estimate
 from book_translator.evaluate import REPORT_MD, EvaluateError, evaluate
 from book_translator.evaluate.comet import CometError, CometScorer, UvCometScorer
 from book_translator.evaluate.embed import Embedder, EmbeddingsUnavailableError, LaBSEEmbedder
-from book_translator.export import REPORT_NAME, ExportError, ValidationFailedError, export
+from book_translator.export import (
+    EPL_REPORT_NAME,
+    REPORT_NAME,
+    ExportError,
+    ValidationFailedError,
+    export,
+)
 from book_translator.fonts import FontCoverageError
 from book_translator.gates import GateError, approve_waiting_gate
 from book_translator.inline import InlineCodeError
@@ -255,7 +261,11 @@ def _export(path: Path) -> None:
         OSError,
     ) as exc:
         sys.exit(f"error: {exc}")
-    print(f"Exported: {out}\nepubcheck report: {path / REPORT_NAME}")
+    epl = (path / EPL_REPORT_NAME).read_text(encoding="utf-8").strip().splitlines()[-1]
+    print(
+        f"Exported: {out}\nepubcheck report: {path / REPORT_NAME}\n"
+        f"ePubLibre style report: {path / EPL_REPORT_NAME} ({epl})"
+    )
 
 
 def _evaluate(
