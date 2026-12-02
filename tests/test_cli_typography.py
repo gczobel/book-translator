@@ -261,3 +261,17 @@ def test_a_hyphen_between_a_word_and_a_number_is_not_a_raya_finding(
     for text in ("Universo Vorkosigan - 05", "Universo Vorkosigan – 05", "Universo Vorkosigan-05"):
         normalised(ws, text, adapter, capsys)
         assert (BLOCK, "raya") not in findings(ws), text
+
+
+def test_three_dots_become_an_ellipsis_and_no_full_stop_follows_one_or_a_question_mark(
+    book: tuple[Path, CountingAdapter], capsys: pytest.CaptureFixture[str]
+) -> None:
+    ws, adapter = book
+
+    stored = normalised(
+        ws, "Enviar ese... objeto fue un ¿Qué demonios…?. Y etc.… sigue.", adapter, capsys
+    )
+
+    assert stored == "Enviar ese… objeto fue un ¿Qué demonios…? Y etc.… sigue."
+    assert query(ws, "select rule from typography_changes") == [("ellipsis",)]
+    assert normalised(ws, stored, adapter, capsys) == stored  # idempotent
