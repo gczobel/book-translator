@@ -77,11 +77,11 @@ def test_inline_quotes_keeps_the_same_block_whole_with_guillemets(ws: Path) -> N
     assert targets_of(ws, TARGET) == [TWO_TURNS]
 
 
-def test_a_block_with_one_speech_turn_is_never_split(ws: Path) -> None:
+def test_a_block_with_one_speech_turn_also_gets_the_raya(ws: Path) -> None:
     one = "Hiram se detuvo. «¿Qué fue eso?», preguntó."
     drafted(ws, DialogueAdapter(None, say(one)))
 
-    assert targets_of(ws, TARGET) == [one]
+    assert targets_of(ws, TARGET) == ["Hiram se detuvo.", "—¿Qué fue eso? —preguntó."]
 
 
 def test_a_block_without_speech_is_never_split(ws: Path) -> None:

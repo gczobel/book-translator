@@ -35,11 +35,11 @@ def test_quotes_nest_as_guillemets_then_double_then_single_curly_and_punctuation
     book: tuple[Path, CountingAdapter], capsys: pytest.CaptureFixture[str]
 ) -> None:
     ws, adapter = book
-    text = 'Antonio dijo: "vaya \'cacharro\' se ha comprado." Pensó en "nada,"'
+    text = 'Antonio leyó "vaya \'cacharro\' se ha comprado." Pensó en "nada,"'
 
     stored = normalised(ws, text, adapter, capsys)
 
-    assert stored == "Antonio dijo: «vaya “cacharro” se ha comprado». Pensó en «nada»,"
+    assert stored == "Antonio leyó «vaya “cacharro” se ha comprado». Pensó en «nada»,"
     assert query(ws, "select rule, old, new from typography_changes") == [("quotes", text, stored)]
     assert findings(ws) == []
     assert normalised(ws, stored, adapter, capsys) == stored  # idempotent
