@@ -7,7 +7,8 @@ barely looks at prose, so the typography and dialogue rules are ours, taken from
 
 `check_epub` returns findings, errors first. An error is a text or layout fault the pipeline
 caused and can fix, so `export` fails on it. Metadata, cover and package faults mostly come from
-the source EPUB; they are warnings for the owner to fix in the source. `export` writes the report next to the epubcheck one and never blocks on it.
+the source EPUB; they are warnings for the owner to fix in the source. `export` writes the
+report next to the epubcheck one.
 """
 
 import re
