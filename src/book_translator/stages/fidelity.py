@@ -127,8 +127,10 @@ def _banned(bible: Bible) -> list[str]:
 def check_rewrite(old: str, new: str, bible: Bible, where: str) -> None:
     """Raise ValueError unless rewriting `old` as `new` keeps every locked rendering and brings
     in no banned variant."""
+    old_folded, new_folded = old.casefold(), new.casefold()  # a capital is not another rendering
     for rendering in _renderings(bible):
-        if rendering and new.count(rendering) < old.count(rendering):
+        folded = rendering.casefold()
+        if folded and new_folded.count(folded) < old_folded.count(folded):
             raise ValueError(f"{where}: it would change the locked rendering {rendering!r}")
     for variant in _banned(bible):
         if variant and variant in new and variant not in old:
