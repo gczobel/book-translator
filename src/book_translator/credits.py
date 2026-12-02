@@ -95,9 +95,9 @@ def _page(c: Credits) -> str:
     body = "".join(f"<p>{line}</p>\n" for line in lines)
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        f'<html xmlns="{_XHTML}">\n'
+        f'<html xmlns="{_XHTML}" lang="en" xml:lang="en">\n'
         "<head><title>Credits</title></head>\n"
-        f'<body>\n<div class="credits">\n{body}</div>\n</body>\n</html>\n'
+        f"<body>\n<div>\n{body}</div>\n</body>\n</html>\n"
     )
 
 

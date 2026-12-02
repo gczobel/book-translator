@@ -4,7 +4,8 @@ The drafter renders speech inside « » whatever the setting. This deterministic
 it out, so the result never depends on prompt wording. With `inline-quotes` the blocks stay as
 drafted. With `raya-split` a block holding two or more speech turns becomes one block per turn
 (a 1:N split under ADR 0001), each opening with the raya, and narrator incisos follow
-docs/reference/epublibre.md section 3.2 (D1-D4, D6). Blocks with one or no turn are untouched.
+docs/reference/epublibre.md section 3.2 (D1-D4, D6). Whole-paragraph speech and speech after
+narration get the raya too; a quoted fragment inside a sentence or a thought stays as drafted.
 """
 
 import re
@@ -41,18 +42,47 @@ def lay_out_legally(
 
 def _split(text: str) -> list[str]:
     parts = _SPEECH.split(text)  # narration, speech, narration, speech, ..., narration
-    narration, speech = parts[0::2], parts[1::2]
-    turns: list[list[str]] = []  # each turn: speech, inciso, speech, ..., optional last inciso
+    narration, speech = [parts[0]], []
+    for index in range(1, len(parts), 2):
+        before = narration[-1].strip()
+        thought = _THOUGHT_TAG.match(parts[index + 1].lstrip(" ,"))
+        if (_opens_speech(before) or before.endswith(",")) and not thought:
+            speech.append(parts[index])
+            narration.append(parts[index + 1])
+        else:  # a quoted fragment inside a sentence is not a speech turn
+            narration[-1] += f"«{parts[index]}»{parts[index + 1]}"
+    if not speech:
+        return [text]
+    blocks: list[str] = [narration[0].strip()] if narration[0].strip() else []
+    turn: list[str] = []  # speech, inciso, speech, ..., optional last inciso
     for index, said in enumerate(speech):
         if index == 0 or not narration[index].strip().endswith(","):
-            turns.append([])
-        turns[-1].append(said)
-        if after := narration[index + 1].strip().lstrip(",").strip():
-            turns[-1].append(after)
-    if len(turns) < 2:
-        return [text]
-    blocks = [narration[0].strip()] if narration[0].strip() else []
-    return blocks + [_render(turn) for turn in turns]
+            if turn:
+                blocks.append(_render(turn))
+            turn = []
+        turn.append(said)
+        after = narration[index + 1].strip()
+        if after.startswith(".") and any(c.isalpha() for c in after):
+            # the speech ends here: the next sentence is narration of its own
+            turn[-1] += "."
+            blocks.append(_render(turn))
+            turn = []
+            blocks.append(after[1:].strip())
+        elif after := after.lstrip(",").strip():
+            turn.append(after)
+    if turn:
+        blocks.append(_render(turn))
+    return blocks
+
+
+_THOUGHT_TAG = re.compile(r"(?:se (?:dijo|preguntó|pregunto)|pens[óo]|pensaba|pensando)\b")
+_CLOSING_CODES = re.compile(r"</pc>\s*$")
+_SENTENCE_END = re.compile(r"(?:^|[.!?\u2026:])\s*$")
+
+
+def _opens_speech(narration: str) -> bool:
+    """Narration that leaves the sentence finished (or open with a colon) before a « »."""
+    return bool(_SENTENCE_END.search(_CLOSING_CODES.sub("", narration).strip()))
 
 
 def _render(turn: list[str]) -> str:
@@ -99,7 +129,7 @@ def relayout(db: sqlite3.Connection, source: Epub, style: StyleSheet) -> int:
     changed = 0
     with db:
         for block, texts in pieces.items():
-            laid = [paragraph for text in texts for paragraph in break_paragraphs(text)]
+            laid = lay_out(texts, style.dialogue)
             if laid == texts:
                 continue
             try:

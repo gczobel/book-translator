@@ -93,3 +93,49 @@ def test_relayout_is_idempotent_and_leaves_inline_quotes_alone() -> None:
     quotes = StyleSheet(thoughts="", numbers="", titles="", dialogue="inline-quotes")
     assert relayout(other, open_epub(EPUB), quotes) == 0
     assert rows(other, same) == ["Salió. —Hola —dijo."]
+
+
+def test_a_paragraph_that_is_one_whole_speech_gets_the_raya() -> None:
+    assert lay_out(["«Trabajando»."], "raya-split") == ["—Trabajando."]
+    assert lay_out(["«¿En serio? Me vendría bien un guía»"], "raya-split") == [
+        "—¿En serio? Me vendría bien un guía"
+    ]
+
+
+def test_narration_before_a_lone_speech_is_its_own_paragraph() -> None:
+    assert lay_out(["Byerly hizo una mueca. «Trabajando»."], "raya-split") == [
+        "Byerly hizo una mueca.",
+        "—Trabajando.",
+    ]
+    assert lay_out(["Ivan se sentó y dijo: «Voy detrás de mi jefe»."], "raya-split") == [
+        "Ivan se sentó y dijo:",
+        "—Voy detrás de mi jefe.",
+    ]
+
+
+def test_narration_after_a_closed_speech_is_a_paragraph_of_its_own() -> None:
+    assert lay_out(["«Así es». Ivan solo deseaba que fuera verdad."], "raya-split") == [
+        "—Así es.",
+        "Ivan solo deseaba que fuera verdad.",
+    ]
+
+
+def test_a_quoted_fragment_inside_a_sentence_is_not_a_speech_turn() -> None:
+    text = "La otra soltó un «¡Ay!» y se tapó los ojos."
+
+    assert lay_out([text], "raya-split") == [text]
+
+
+def test_a_thought_tagged_with_a_thinking_verb_keeps_its_quotes() -> None:
+    text = "«Qué bien», se dijo ella en voz baja."
+
+    assert lay_out([text], "raya-split") == [text]
+
+
+def test_speech_after_an_italic_span_that_ends_a_sentence_gets_the_raya() -> None:
+    text = 'Pensó. <pc id="1">¿Y ahora?</pc> «Vamos», dijo Tej.'
+
+    assert lay_out([text], "raya-split") == [
+        'Pensó. <pc id="1">¿Y ahora?</pc>',
+        "—Vamos —dijo Tej.",
+    ]

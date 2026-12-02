@@ -35,11 +35,11 @@ def test_quotes_nest_as_guillemets_then_double_then_single_curly_and_punctuation
     book: tuple[Path, CountingAdapter], capsys: pytest.CaptureFixture[str]
 ) -> None:
     ws, adapter = book
-    text = 'Antonio dijo: "vaya \'cacharro\' se ha comprado." Pensó en "nada,"'
+    text = 'Antonio leyó "vaya \'cacharro\' se ha comprado." Pensó en "nada,"'
 
     stored = normalised(ws, text, adapter, capsys)
 
-    assert stored == "Antonio dijo: «vaya “cacharro” se ha comprado». Pensó en «nada»,"
+    assert stored == "Antonio leyó «vaya “cacharro” se ha comprado». Pensó en «nada»,"
     assert query(ws, "select rule, old, new from typography_changes") == [("quotes", text, stored)]
     assert findings(ws) == []
     assert normalised(ws, stored, adapter, capsys) == stored  # idempotent
@@ -261,3 +261,29 @@ def test_a_hyphen_between_a_word_and_a_number_is_not_a_raya_finding(
     for text in ("Universo Vorkosigan - 05", "Universo Vorkosigan – 05", "Universo Vorkosigan-05"):
         normalised(ws, text, adapter, capsys)
         assert (BLOCK, "raya") not in findings(ws), text
+
+
+def test_three_dots_become_an_ellipsis_and_no_full_stop_follows_one_or_a_question_mark(
+    book: tuple[Path, CountingAdapter], capsys: pytest.CaptureFixture[str]
+) -> None:
+    ws, adapter = book
+
+    stored = normalised(
+        ws, "Enviar ese... objeto fue un ¿Qué demonios…?. Y etc.… sigue.", adapter, capsys
+    )
+
+    assert stored == "Enviar ese… objeto fue un ¿Qué demonios…? Y etc.… sigue."
+    assert query(ws, "select rule from typography_changes") == [("ellipsis",)]
+    assert normalised(ws, stored, adapter, capsys) == stored  # idempotent
+
+
+def test_a_full_stop_after_an_italic_span_that_ends_in_a_question_mark_is_dropped(
+    book: tuple[Path, CountingAdapter], capsys: pytest.CaptureFixture[str]
+) -> None:
+    ws, adapter = book
+    italic = "OEBPS/ch2.xhtml#1"  # the block with an italic code
+    set_target(ws, italic, 'Pensó en <pc id="1">¿Qué demonios…?</pc>. Un destello.')
+
+    qa(ws, adapter, capsys)
+
+    assert target_text(ws, italic) == 'Pensó en <pc id="1">¿Qué demonios…?</pc> Un destello.'
