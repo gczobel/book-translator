@@ -97,6 +97,7 @@ class AddressRule(BaseModel):
     form: Annotated[Literal["tú", "usted"], BeforeValidator(choice("tú", "usted"))]
     from_chapter: int | None = None
     to_chapter: int | None = None
+    note: str = ""  # set when the owner's overrides replaced what the analysis suggested
 
     @model_validator(mode="after")
     def _range_runs_forwards(self) -> Self:
@@ -115,10 +116,11 @@ class GlossaryEntry(BaseModel):
     banned_variants: list[str] = []
     context_rule: str = ""
     origin: Annotated[
-        Literal["extracted", "researched", "established"],
-        BeforeValidator(choice("extracted", "researched", "established")),
+        Literal["extracted", "researched", "established", "owner"],
+        BeforeValidator(choice("extracted", "researched", "established", "owner")),
     ]
     source: str = ""  # where an established rendering was found
+    note: str = ""  # set when the owner's overrides replaced what the analysis suggested
 
 
 class Motif(BaseModel):
@@ -182,6 +184,8 @@ class Bible(Part2):
     style: StyleSheet
     cast: list[CastMember]
     voice_cards: list[VoiceCard] = []
+    banned_words: list[str] = []  # the owner's words that must never appear in the translation
+    owner_notes: list[str] = []  # the owner's free rules, such as the register of a group
 
     @model_validator(mode="before")
     @classmethod

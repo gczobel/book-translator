@@ -26,13 +26,14 @@ from book_translator.stages.context import bible_slice
 from book_translator.tk_gate import require_no_open_tks
 from book_translator.tolerance import choice
 
-PROMPT_VERSION = "fidelity-v1"
+PROMPT_VERSION = "fidelity-v2"
 _PROMPT = (
     "Compare the scene's target blocks with their source blocks. Return an edit for each "
     "omission, addition, meaning drift, flattened tense or free indirect speech, and wrong form "
     "of address (check the address grid). Edit only what is wrong: `old` must appear in the "
     "target block (block id and position), keep inline codes, and never change a locked motif or "
-    "a glossary rendering."
+    "a glossary rendering. "
+    "The bible's `banned_words` and `owner_notes` are the owner's own rules: follow them."
 )
 
 _CATEGORIES = Literal[
@@ -121,7 +122,7 @@ def _renderings(bible: Bible) -> list[str]:
 
 
 def _banned(bible: Bible) -> list[str]:
-    return [v for g in bible.glossary for v in g.banned_variants]
+    return [*bible.banned_words, *(v for g in bible.glossary for v in g.banned_variants)]
 
 
 def check_rewrite(old: str, new: str, bible: Bible, where: str) -> None:

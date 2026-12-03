@@ -46,6 +46,7 @@ from book_translator.llm import (
     ModelRefusedError,
     RawAnswer,
 )
+from book_translator.overrides import OverridesError, load_overrides
 from book_translator.progress import Progress
 from book_translator.pydantic_ai_adapter import PydanticAIAdapter
 from book_translator.qa import WaiverError, print_report, unwaive, waive
@@ -183,6 +184,10 @@ def main(
         if args.review is not None:
             set_review(args.workspace / workspace.DB_NAME, args.review)
         try:
+            load_overrides(args.workspace)
+        except OverridesError as exc:
+            sys.exit(f"error: {exc}")
+        try:
             with workspace.locked(args.workspace):
                 run(args.workspace, adapter, search, Progress(None, quiet=args.quiet))
         except workspace.WorkspaceBusyError as exc:
@@ -195,6 +200,8 @@ def main(
             sys.exit(_refused_message(exc, args.workspace))
         except BackendUnavailableError as exc:
             sys.exit(f"stopped: {exc}; nothing is lost, run again to resume")
+        except OverridesError as exc:
+            sys.exit(f"error: {exc}")
         print_report(args.workspace)
     elif args.command == "approve":
         _approve(args.workspace, args.choices)

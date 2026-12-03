@@ -150,8 +150,14 @@ def test_glossary_entries_have_rendering_banned_variants_context_rule_and_origin
     main(["run", str(ws)], adapter=Part2Adapter([json.dumps(part2(glossary=entries))]))
 
     glossary = stored(ws)["glossary"]
-    assert glossary[0] == {**entries[0], "source": ""}
-    assert glossary[1] == {**entries[1], "banned_variants": [], "context_rule": "", "source": ""}
+    assert glossary[0] == {**entries[0], "source": "", "note": ""}
+    assert glossary[1] == {
+        **entries[1],
+        "banned_variants": [],
+        "context_rule": "",
+        "source": "",
+        "note": "",
+    }
 
 
 def test_an_unknown_glossary_origin_is_retried(ws: Path) -> None:
