@@ -112,8 +112,8 @@ def review_content(db: sqlite3.Connection) -> tuple[list[Card], dict[str, list[d
     return cards, {"auto_resolved": summary}
 
 
-def apply_tk(db: sqlite3.Connection, choices: dict[str, str]) -> None:
-    """Record the choices as human resolutions, update the text and the glossary."""
+def apply_tk(db: sqlite3.Connection, choices: dict[str, str], resolver: str = "human") -> None:
+    """Record the choices as resolutions by `resolver`, update the text and the glossary."""
     workspace = Path(db.execute("pragma database_list").fetchone()[2]).parent
     chapter_of = {
         b.id: n
@@ -136,7 +136,7 @@ def apply_tk(db: sqlite3.Connection, choices: dict[str, str]) -> None:
             if row is None:
                 continue
             db.execute(
-                "update tks set resolution = ?, resolver = 'human' where id = ?", (chosen, id_)
+                "update tks set resolution = ?, resolver = ? where id = ?", (chosen, resolver, id_)
             )
             replace_provisional(db, row["block"], row["provisional"], chosen)
             if row["scope"] == "recurring":

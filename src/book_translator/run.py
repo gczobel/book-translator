@@ -13,6 +13,8 @@ from book_translator.config import STAGE_MODELS
 from book_translator.epub import open_epub
 from book_translator.gates import (
     ANALYSIS,
+    accept_tk_recommendations,
+    review_level,
     skip_analysis_review,
     write_analysis_review,
     write_tk_review,
@@ -322,24 +324,41 @@ def _qa(db: sqlite3.Connection, workspace: Path, progress: Progress) -> None:
 def _tk_gate(db: sqlite3.Connection, workspace: Path, progress: Progress) -> None:
     """Always stops after TK resolution, even with nothing escalated: it cannot be skipped."""
     gate = f"{TK_GATE} gate"
+    hands_off = review_level(db) == "none"
+    if _status(db, gate) == "waiting" and hands_off:
+        accept_tk_recommendations(db)
+        _set_status(db, gate, "approved")
+        return
     if _status(db, gate) is not None:
         progress.skipped(gate)
         return
     if _status(db, "tk_resolution") != "done":
         return
     progress.start(gate)
-    write_tk_review(db, workspace)
-    _set_status(db, gate, "waiting")
+    write_tk_review(db, workspace)  # also in a hands-off run: the file shows what was decided
+    if hands_off:
+        accept_tk_recommendations(db)
+        _set_status(db, gate, "approved")
+    else:
+        _set_status(db, gate, "waiting")
     progress.end(gate)
 
 
 def _analysis_gate(db: sqlite3.Connection, workspace: Path, progress: Progress) -> None:
     gate = f"{ANALYSIS} gate"
+    hands_off = review_level(db) == "none"
+    if _status(db, gate) == "waiting" and hands_off:
+        skip_analysis_review(db)
+        _set_status(db, gate, "skipped")
+        return
     if _status(db, gate) is not None:
         progress.skipped(gate)
         return
     progress.start(gate)
-    if db.execute("select 1 from settings where key = 'skip_analysis_gate'").fetchone():
+    if (
+        hands_off
+        or db.execute("select 1 from settings where key = 'skip_analysis_gate'").fetchone()
+    ):
         skip_analysis_review(db)
         _set_status(db, gate, "skipped")
     else:
