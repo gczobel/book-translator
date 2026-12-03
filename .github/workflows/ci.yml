@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 # Least privilege by default; each job asks for what it needs (ADR 0005).
 permissions: {}
@@ -25,6 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # the private-names check reads the PR's commit messages
       # uv is pinned by version and checksum so the runtime download can't bypass pinning.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
@@ -45,9 +47,13 @@ jobs:
           PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           PYTHONPATH=.github/scripts python3 -m privacy --label "PR title" --text "$PR_TITLE"
           PYTHONPATH=.github/scripts python3 -m privacy --label "PR body" --text "$PR_BODY"
+          PYTHONPATH=.github/scripts python3 -m privacy --label "commit messages" \
+            --text "$(git log --format=%B "$BASE_SHA..$HEAD_SHA")"
 
   lint:
     name: lint
