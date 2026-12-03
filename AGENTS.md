@@ -13,6 +13,11 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Read `GLOSSARY.md` before naming any concept in a plan or ticket: the term may already exist (the book bible, the style sheet, the address grid).
+
+### Checks
+
+Run the checks as `.github/workflows/ci.yml` does: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `uv run pytest`.
 
 ## Privacy of the test books (MUST)
 
