@@ -53,3 +53,13 @@ sample does not contain is refused. Accepted renderings enter the glossary with 
 and the file as source; address forms enter the grid with a note. The analysis gate shows each with
 its source, and your `overrides.yaml` wins over all of it. The earlier book's English original
 (stronger matching) is a later ticket.
+
+## Other reference roles
+
+- `--role glossary-only`: like `series` but takes only names and terms; the address grid is left alone.
+- `--role check`: after `export`, compares the finished book with the reference (an EPUB) and writes
+  `quality-report.md` and `.json`, as `evaluate` does. If the optional embeddings are missing the
+  comparison is skipped with a message, and the export is not affected.
+- Roles can be combined (repeat `--role`). `series` and `glossary-only` never touch the voice, and
+  `tone` never touches names or terms, so they do not collide; where `series` and an owner override
+  disagree, the override wins.

@@ -52,6 +52,7 @@ from book_translator.progress import Progress
 from book_translator.pydantic_ai_adapter import PydanticAIAdapter
 from book_translator.qa import WaiverError, print_report, unwaive, waive
 from book_translator.reference import ROLES, ReferenceFileError, add_reference
+from book_translator.reference import stored as reference_setting
 from book_translator.report import REPORT_NAME as BOOK_REPORT_NAME
 from book_translator.review import ReviewError
 from book_translator.run import run
@@ -237,7 +238,7 @@ def main(
     elif args.command == "unwaive":
         _unwaive(args)
     elif args.command == "export":
-        _export(args.workspace)
+        _export(args.workspace, embedder)
     elif args.command == "evaluate":
         _evaluate(args, adapter, embedder or LaBSEEmbedder(), comet)
     elif args.command == "status":
@@ -310,7 +311,7 @@ def _unwaive(args: argparse.Namespace) -> None:
     print(f"{count} finding(s) reopened. They block the build until fixed or waived again.")
 
 
-def _export(path: Path) -> None:
+def _export(path: Path, embedder: Embedder | None = None) -> None:
     if not (path / workspace.DB_NAME).is_file():
         sys.exit(f"error: not a workspace: {path}")
     try:
@@ -339,6 +340,24 @@ def _export(path: Path) -> None:
         f"ePubLibre style report: {path / EPL_REPORT_NAME} ({epl})\n"
         f"Translation report: {path / BOOK_REPORT_NAME}"
     )
+    _check_against_reference(path, embedder)
+
+
+def _check_against_reference(path: Path, embedder: Embedder | None) -> None:
+    """The `check` role: compare the finished book with the reference translation."""
+    db = sqlite3.connect(path / workspace.DB_NAME)
+    try:
+        ref = reference_setting(db)
+    finally:
+        db.close()
+    if ref is None or "check" not in ref["roles"]:  # type: ignore[operator]
+        return
+    try:
+        out = evaluate(path, path / "reference" / str(ref["file"]), embedder or LaBSEEmbedder())
+    except (EvaluateError, EmbeddingsUnavailableError) as exc:
+        print(f"Comparison with the reference skipped: {exc}")
+        return
+    print(f"Comparison with the reference: {out.with_suffix('.md')}")
 
 
 def _evaluate(

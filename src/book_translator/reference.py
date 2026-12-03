@@ -12,10 +12,10 @@ from pathlib import Path
 
 from book_translator.epub import open_epub
 
-ROLES = ("tone", "series")
+ROLES = ("tone", "series", "glossary-only", "check")
 DIRECTORY = "reference"
 SETTING = "reference"
-SAMPLE_WORDS = {"tone": 3000, "series": 15000}  # words read, by role
+SAMPLE_WORDS = {"tone": 3000, "series": 15000, "glossary-only": 15000}  # words read, by role
 
 
 class ReferenceFileError(Exception):
