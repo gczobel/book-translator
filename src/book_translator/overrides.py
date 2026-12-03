@@ -5,6 +5,7 @@ notes); every stage reads the bible, so every stage follows it. The overrides wi
 analysis and over the reader's gate choices, and merging twice changes nothing.
 """
 
+import hashlib
 import sqlite3
 from pathlib import Path
 from typing import Literal
@@ -65,6 +66,11 @@ def write_overrides(workspace: Path, overrides: Overrides) -> None:
     (workspace / OVERRIDES_NAME).write_text(
         yaml.safe_dump(body, allow_unicode=True, sort_keys=False), encoding="utf-8"
     )
+
+
+def fingerprint(workspace: Path) -> str:
+    path = workspace / OVERRIDES_NAME
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
 
 
 def _unique(items: list[str]) -> list[str]:
@@ -140,3 +146,7 @@ def apply_stored(db: sqlite3.Connection) -> None:
             db.execute(
                 "insert or replace into settings values ('variety', ?)", (overrides.variety,)
             )
+        db.execute(
+            "insert or replace into settings values ('overrides_applied', ?)",
+            (fingerprint(workspace),),
+        )
