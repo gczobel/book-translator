@@ -20,6 +20,7 @@ from book_translator.gates import (
     write_tk_review,
 )
 from book_translator.llm import LLM, Adapter
+from book_translator.overrides import apply_stored
 from book_translator.progress import Progress
 from book_translator.qa import STAGE as QA_STAGE
 from book_translator.qa import run_qa
@@ -346,6 +347,8 @@ def _tk_gate(db: sqlite3.Connection, workspace: Path, progress: Progress) -> Non
 
 def _analysis_gate(db: sqlite3.Connection, workspace: Path, progress: Progress) -> None:
     gate = f"{ANALYSIS} gate"
+    if _status(db, gate) is None:
+        apply_stored(db)  # the owner's overrides go into the bible before the gate shows it
     hands_off = review_level(db) == "none"
     if _status(db, gate) == "waiting" and hands_off:
         skip_analysis_review(db)

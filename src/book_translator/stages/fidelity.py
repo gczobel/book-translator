@@ -22,17 +22,19 @@ from book_translator.epub import Epub
 from book_translator.inline import EncodedBlock, InlineCodeError
 from book_translator.llm import LLM, LLMRequest
 from book_translator.progress import Tick, no_tick
+from book_translator.qa import contains
 from book_translator.stages.context import bible_slice
 from book_translator.tk_gate import require_no_open_tks
 from book_translator.tolerance import choice
 
-PROMPT_VERSION = "fidelity-v1"
+PROMPT_VERSION = "fidelity-v2"
 _PROMPT = (
     "Compare the scene's target blocks with their source blocks. Return an edit for each "
     "omission, addition, meaning drift, flattened tense or free indirect speech, and wrong form "
     "of address (check the address grid). Edit only what is wrong: `old` must appear in the "
     "target block (block id and position), keep inline codes, and never change a locked motif or "
-    "a glossary rendering."
+    "a glossary rendering. "
+    "The bible's `banned_words` and `owner_notes` are the owner's own rules: follow them."
 )
 
 _CATEGORIES = Literal[
@@ -121,7 +123,7 @@ def _renderings(bible: Bible) -> list[str]:
 
 
 def _banned(bible: Bible) -> list[str]:
-    return [v for g in bible.glossary for v in g.banned_variants]
+    return [*bible.banned_words, *(v for g in bible.glossary for v in g.banned_variants)]
 
 
 def check_rewrite(old: str, new: str, bible: Bible, where: str) -> None:
@@ -133,7 +135,7 @@ def check_rewrite(old: str, new: str, bible: Bible, where: str) -> None:
         if folded and new_folded.count(folded) < old_folded.count(folded):
             raise ValueError(f"{where}: it would change the locked rendering {rendering!r}")
     for variant in _banned(bible):
-        if variant and variant in new and variant not in old:
+        if variant and contains(new, variant) and not contains(old, variant):
             raise ValueError(f"{where}: it brings in the banned variant {variant!r}")
 
 

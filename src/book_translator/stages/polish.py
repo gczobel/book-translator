@@ -23,12 +23,13 @@ from book_translator.stages.context import bible_slice
 from book_translator.stages.fidelity import check_rewrite, scenes
 from book_translator.tolerance import in_order
 
-PROMPT_VERSION = "polish-v1"
+PROMPT_VERSION = "polish-v2"
 _PROMPT = (
     "Polish the Spanish prose of this scene so that it reads as if it had been written in "
     "Spanish: natural rhythm, idiom and flow. You are not given the original; do not add or "
     "drop content. Return every block id in the same order with the same number of texts. Keep "
-    "inline codes, locked motifs and glossary renderings exactly as they are."
+    "inline codes, locked motifs and glossary renderings exactly as they are. "
+    "The bible's `banned_words` and `owner_notes` are the owner's own rules: follow them."
 )
 
 

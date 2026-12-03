@@ -11,7 +11,7 @@ from book_translator.stages.fidelity import check_rewrite
 
 def bible_locking(*renderings: str) -> Bible:
     glossary = [SimpleNamespace(rendering=r, banned_variants=[]) for r in renderings]
-    return cast(Bible, SimpleNamespace(glossary=glossary, motifs=[]))
+    return cast(Bible, SimpleNamespace(glossary=glossary, motifs=[], banned_words=[]))
 
 
 def test_a_capital_letter_does_not_count_as_losing_a_locked_rendering() -> None:

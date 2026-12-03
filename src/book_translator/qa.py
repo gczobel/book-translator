@@ -157,6 +157,17 @@ def banned_variants(context: QAContext) -> list[Finding]:
     ]
 
 
+@check("banned_word")
+def banned_words(context: QAContext) -> list[Finding]:
+    """The owner's banned words, anywhere in the translation."""
+    return [
+        Finding("banned_word", block, f"uses {word!r}, which the owner banned")
+        for block in context.sources
+        for word in context.bible.banned_words
+        if contains(target_text(context, block), word)
+    ]
+
+
 MIN_RATIO_LENGTH = 20  # shorter source blocks (titles, interjections) vary too much to compare
 
 

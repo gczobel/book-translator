@@ -25,7 +25,7 @@ from book_translator.style.dialogue import lay_out_legally
 from book_translator.tk import DraftedTK
 from book_translator.tolerance import in_order
 
-PROMPT_VERSION = "draft-v3"
+PROMPT_VERSION = "draft-v4"
 MAX_PASSAGE_WORDS = 400
 CONTEXT_BLOCKS = 3
 _PROMPT = (
@@ -33,7 +33,8 @@ _PROMPT = (
     "blocks, keep inline codes, use the bible and the concordance, and where unsure give a "
     "provisional rendering plus a TK. Write speech inside « »; its layout is applied afterwards. "
     "The context blocks are read-only. For each TK, give 2 or 3 candidates and set "
-    "`recommendation` to the number (1, 2 or 3) of the candidate you recommend."
+    "`recommendation` to the number (1, 2 or 3) of the candidate you recommend. "
+    "The bible's `banned_words` and `owner_notes` are the owner's own rules: follow them."
 )
 
 

@@ -8,6 +8,7 @@ import sqlite3
 from pathlib import Path
 
 from book_translator.bible import Bible
+from book_translator.overrides import apply_stored
 from book_translator.review import (
     Card,
     read_choices,
@@ -62,7 +63,7 @@ def analysis_cards(bible: Bible, variety: str) -> list[Card]:
                 context=f"{rule.speaker} to {rule.addressee}{span}",
                 options=["tú", "usted"],
                 recommended=rule.form,
-                why="Inferred from the relationship and the register of their scenes.",
+                why=rule.note or "Inferred from the relationship and the register of their scenes.",
             )
         )
     for n, entry in enumerate(bible.glossary, 1):
@@ -77,7 +78,8 @@ def analysis_cards(bible: Bible, variety: str) -> list[Card]:
                 else [entry.rendering],
                 recommended=entry.rendering,
                 free_text=True,
-                why=(
+                why=entry.note
+                or (
                     "The usual Spanish form, found in a source."
                     if names
                     else "The analysis settled on this; the other option keeps the original."
@@ -171,6 +173,7 @@ def apply_analysis(db: sqlite3.Connection, choices: dict[str, str]) -> None:
             db.execute(
                 "insert or replace into settings values ('variety', ?)", (choices["variety"],)
             )
+    apply_stored(db)  # the owner's overrides have the last word
 
 
 class GateError(Exception):
