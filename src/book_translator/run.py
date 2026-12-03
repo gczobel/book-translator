@@ -251,7 +251,9 @@ def _series(db: sqlite3.Connection, workspace: Path, llm: LLM, progress: Progres
     name = str(ref["file"]) if ref else ""
     wide = "series" in roles  # series takes the address grid too; glossary-only does not
     sample = sample_of(workspace, name, "series" if wide else "glossary-only")
-    read_series(db, llm, STAGE_MODELS["series"], name, sample, address=wide)
+    original = str(ref["original"]) if ref and ref.get("original") else None
+    english = sample_of(workspace, original, "series") if original else ""
+    read_series(db, llm, STAGE_MODELS["series"], name, sample, address=wide, original=english)
     _set_status(db, "series", "done")
     progress.end("series")
 

@@ -131,3 +131,42 @@ def bible_after_run(ws: Path, earlier: Path, role: str) -> dict[str, Any]:
         adapter=SeriesAdapter([GOOD]),
     )
     return bible(ws)
+
+
+ENGLISH = "The ghost walked down the stairs of London. Sir Simon told Hiram the house was strange."
+
+
+def test_with_the_english_original_both_texts_reach_the_request_and_unseen_terms_drop(
+    ws: Path, earlier: Path, tmp_path: Path
+) -> None:
+    original = tmp_path / "book1.en.txt"
+    original.write_text(ENGLISH, encoding="utf-8")
+    both: dict[str, Any] = {
+        "terms": [
+            {"term": "ghost", "rendering": "fantasma"},
+            {"term": "Hiram", "rendering": "Hiram"},
+            {"term": "London", "rendering": "Londres"},
+        ],
+        "address": [],
+    }
+    adapter = SeriesAdapter([both])
+
+    main(
+        [
+            "run",
+            str(ws),
+            "--reference",
+            str(earlier),
+            "--role",
+            "series",
+            "--reference-original",
+            str(original),
+        ],
+        adapter=adapter,
+    )
+
+    payload = json.loads(adapter.series_requests[0].source_text)
+    assert "ghost walked" in payload["english_original"]
+    assert "bajó la escalera" in payload["spanish_edition"]
+    rendered = {g["term"]: g["rendering"] for g in bible(ws)["glossary"]}
+    assert rendered["ghost"] == "fantasma" and rendered["London"] == "Londres"

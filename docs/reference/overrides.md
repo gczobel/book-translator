@@ -84,3 +84,7 @@ covers every chapter. Run again with a larger N to continue: scenes already done
 and the TK gate asks again for the new chapters. `status` shows the limit, and `export` waits until
 every chapter is translated. Put your answers in `overrides.yaml` after chapter 1 and they apply to
 the chapters that follow. `--review none` skips the stops.
+
+With `--reference-original english-original.epub` next to a `series` reference, the model receives
+both texts and matches each term across them; a term that does not appear in the English original
+is dropped. Without it, the Spanish edition alone still gives a weaker pre-fill.

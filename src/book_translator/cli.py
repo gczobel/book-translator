@@ -131,6 +131,11 @@ def _parser() -> argparse.ArgumentParser:
         help="a Spanish text (EPUB or plain text) whose voice the translation should match",
     )
     run_cmd.add_argument(
+        "--reference-original",
+        type=Path,
+        help="the English original of the reference, for term-by-term matching (series role)",
+    )
+    run_cmd.add_argument(
         "--role",
         action="append",
         choices=ROLES,
@@ -502,7 +507,13 @@ def _add_reference(args: argparse.Namespace) -> None:
         sys.exit("error: --reference needs --role (tone)")
     db = sqlite3.connect(args.workspace / workspace.DB_NAME)
     try:
-        add_reference(args.workspace, db, args.reference, sorted(set(args.role)))
+        add_reference(
+            args.workspace,
+            db,
+            args.reference,
+            sorted(set(args.role)),
+            args.reference_original,
+        )
     except ReferenceFileError as exc:
         sys.exit(f"error: {exc}")
     finally:
