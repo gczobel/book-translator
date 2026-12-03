@@ -7,14 +7,9 @@ units of work there too, so a second run does only what is left.
 import sqlite3
 from pathlib import Path
 
-from book_translator import (
-    lexicon,  # noqa: F401  (registers the variety QA check)
-    typography,
-)
 from book_translator.bible import Bible
 from book_translator.budget import Budget
 from book_translator.config import STAGE_MODELS
-from book_translator.dialogue import relayout
 from book_translator.epub import open_epub
 from book_translator.gates import (
     ANALYSIS,
@@ -43,6 +38,11 @@ from book_translator.stages.enrich import (
 )
 from book_translator.stages.extract import Extraction, extraction_request
 from book_translator.stages.research import book_title, research
+from book_translator.style import (
+    lexicon,  # noqa: F401  (registers the variety QA check)
+    typography,
+)
+from book_translator.style.dialogue import relayout
 from book_translator.tk_gate import TK_GATE
 from book_translator.workspace import DB_NAME, SOURCE_NAME
 

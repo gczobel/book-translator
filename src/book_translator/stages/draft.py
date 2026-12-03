@@ -16,12 +16,12 @@ from pydantic import BaseModel, Field, model_validator
 
 from book_translator import tk
 from book_translator.bible import Bible
-from book_translator.dialogue import lay_out_legally
 from book_translator.epub import Epub
 from book_translator.inline import EncodedBlock, InlineCodeError
 from book_translator.llm import LLM, LLMRequest
 from book_translator.progress import Tick, no_tick
 from book_translator.stages.context import SourceBlock, bible_slice, concordance
+from book_translator.style.dialogue import lay_out_legally
 from book_translator.tk import DraftedTK
 from book_translator.tolerance import in_order
 

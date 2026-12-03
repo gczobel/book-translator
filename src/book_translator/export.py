@@ -14,11 +14,11 @@ from book_translator import __version__
 from book_translator.build import SyncEdits, apply_synchronized_edits
 from book_translator.config import STAGE_MODELS
 from book_translator.credits import EPUBLIBRE, Credits, add_credits_page, remove_branding
-from book_translator.epl_check import check_epub, render
 from book_translator.epub import Epub, open_epub
 from book_translator.epubcheck import Validator, locate
 from book_translator.qa import QAFailedError, require_qa_clean, setting
 from book_translator.structure import Book
+from book_translator.style.epl_check import check_epub, render
 from book_translator.tk_gate import OpenTKError, require_no_open_tks
 from book_translator.workspace import DB_NAME, SOURCE_NAME
 from book_translator.xmlparse import fromstring

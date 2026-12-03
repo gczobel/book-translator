@@ -3,7 +3,7 @@
 import zipfile
 from pathlib import Path
 
-from book_translator.epl_check import EplFinding, check_epub, render
+from book_translator.style.epl_check import EplFinding, check_epub, render
 
 CONTAINER = (
     '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
