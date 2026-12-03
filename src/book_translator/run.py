@@ -24,6 +24,7 @@ from book_translator.overrides import apply_stored
 from book_translator.progress import Progress
 from book_translator.qa import STAGE as QA_STAGE
 from book_translator.qa import run_qa
+from book_translator.redo import PAST_THE_GATE, redo_touched
 from book_translator.search import Search
 from book_translator.stages import draft as drafting
 from book_translator.stages import fidelity as fidelity_check
@@ -77,6 +78,10 @@ def run(
                 "create table if not exists enrichment"
                 " (term text primary key, rendering text, url text)"
             )
+        if _status(db, f"{ANALYSIS} gate") in PAST_THE_GATE:
+            if redone := redo_touched(db, workspace):
+                progress.start("redo", f"{redone} scene(s) reached by a changed override")
+                progress.end("redo")
         if search is not None:
             _research(db, workspace, search, progress)
         budget = Budget(workspace / DB_NAME)

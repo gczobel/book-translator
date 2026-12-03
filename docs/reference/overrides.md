@@ -21,8 +21,11 @@ notes:
 - `banned_words` are a QA finding wherever they appear, and polish and fidelity may not bring them in.
 - `notes` travel with the bible into the draft, polish and fidelity prompts.
 - The file is merged into the bible before the analysis gate and again when the gate is approved.
-  Editing it after that has no effect yet: re-applying a changed override and redoing only the
-  affected paragraphs is the separate "redo only what a changed override touches" ticket.
+- Editing it later and running again sends back only the scenes the change reaches: a changed
+  glossary term (scenes whose source mentions it), a new banned word (scenes whose translation
+  holds it) or a changed address form (scenes mentioning both characters). Those scenes go through
+  drafting, TK resolution, fidelity and polish again, so the TK gate asks once more. A change to
+  the variety or the notes reaches no scene on its own: it applies from the next draft.
 - Removing an entry from the file does not remove it from a bible that already holds it.
 
 ## Writing the file at `init`
