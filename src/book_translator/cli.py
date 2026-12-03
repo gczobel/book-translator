@@ -39,6 +39,7 @@ from book_translator.export import (
 from book_translator.fonts import FontCoverageError
 from book_translator.gates import REVIEW_LEVELS, GateError, approve_waiting_gate, set_review
 from book_translator.inline import InlineCodeError
+from book_translator.interview import defaults, interview
 from book_translator.llm import (
     Adapter,
     InvalidOutputError,
@@ -46,7 +47,7 @@ from book_translator.llm import (
     ModelRefusedError,
     RawAnswer,
 )
-from book_translator.overrides import OverridesError, load_overrides
+from book_translator.overrides import Overrides, OverridesError, load_overrides, write_overrides
 from book_translator.progress import Progress
 from book_translator.pydantic_ai_adapter import PydanticAIAdapter
 from book_translator.qa import WaiverError, print_report, unwaive, waive
@@ -63,7 +64,19 @@ def _parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
     init = sub.add_parser("init", help="create a workspace for a book and show the estimate")
     init.add_argument("epub", type=Path)
-    init.add_argument("--variety", required=True, choices=VARIETIES, help="target Spanish variety")
+    init.add_argument(
+        "--variety", choices=VARIETIES, help="target Spanish variety (required unless asking)"
+    )
+    init.add_argument(
+        "--interview",
+        action="store_true",
+        help="ask a few questions about the book (variety, banned words, key terms, register)",
+    )
+    init.add_argument(
+        "--yes",
+        action="store_true",
+        help="take the default for every question without asking (variety: neutral)",
+    )
     init.add_argument("--target", default="es", help="target language (default: es)")
     init.add_argument("--cap", type=float, default=DEFAULT_CAP_USD, help="spending cap in USD")
     init.add_argument("--workspace", type=Path, help="workspace folder (default: ./<epub name>)")
@@ -382,7 +395,16 @@ def _init(args: argparse.Namespace) -> None:
     except Exception as exc:  # any unreadable or malformed file
         sys.exit(f"error: cannot read {epub} as an EPUB: {exc}")
     path: Path = args.workspace or Path(epub.stem)
-    settings = {"variety": args.variety, "target": args.target, "cap_usd": f"{args.cap:.2f}"}
+    overrides: Overrides | None = None
+    if args.interview and not args.yes:
+        variety, overrides = interview(input, args.variety)
+    elif args.yes:
+        variety = args.variety or defaults()[0]
+    elif args.variety:
+        variety = args.variety
+    else:
+        _parser().error("--variety is required (or use --interview to be asked, or --yes)")
+    settings = {"variety": variety, "target": args.target, "cap_usd": f"{args.cap:.2f}"}
     settings["fidelity_retries"] = str(max(args.fidelity_retries, 0))
     if args.qa_length_band:
         settings["qa_length_band"] = ",".join(str(v) for v in args.qa_length_band)
@@ -394,6 +416,8 @@ def _init(args: argparse.Namespace) -> None:
         workspace.create(path, epub, settings)
     except workspace.WorkspaceError as exc:
         sys.exit(f"error: {exc}")
+    if overrides is not None and overrides != Overrides():
+        write_overrides(path, overrides)
     print(f"Workspace: {path}")
     _print_structure(book)
     _print_estimate(book, args.cap)
