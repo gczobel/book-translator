@@ -73,7 +73,7 @@ def test_the_analysis_page_marks_which_cards_take_free_text(tmp_path: Path) -> N
 
 
 def test_the_page_has_no_innerhtml_so_card_text_is_never_parsed_as_markup() -> None:
-    from book_translator.review_page import SCRIPT
+    from book_translator.frontends.offline_page import SCRIPT
 
     assert "innerHTML" not in SCRIPT
     assert "outerHTML" not in SCRIPT
@@ -83,7 +83,7 @@ def test_the_page_has_no_innerhtml_so_card_text_is_never_parsed_as_markup() -> N
 def test_clearing_the_own_wording_box_tells_the_reader_the_card_is_back_on_its_recommendation(
     tmp_path: Path,
 ) -> None:
-    from book_translator.review_page import SCRIPT
+    from book_translator.frontends.offline_page import SCRIPT
 
     assert "back on its recommendation" in SCRIPT
     node = shutil.which("node")
@@ -94,7 +94,7 @@ def test_clearing_the_own_wording_box_tells_the_reader_the_card_is_back_on_its_r
 
 
 def test_the_page_builder_escapes_its_title_itself() -> None:
-    from book_translator.review_page import interactive
+    from book_translator.frontends.offline_page import interactive
 
     page = interactive("<img src=x>", {"cards": []}, "")
 
@@ -102,7 +102,7 @@ def test_the_page_builder_escapes_its_title_itself() -> None:
 
 
 def test_a_hostile_gate_name_is_escaped_in_the_page_title_and_heading(tmp_path: Path) -> None:
-    from book_translator.review_html import write_html
+    from book_translator.frontends.offline_html import write_html
 
     review = tmp_path / "x-review.yaml"
     review.write_text('gate: "<img src=x onerror=alert(1)>"\ncards: []\n')
