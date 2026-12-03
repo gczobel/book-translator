@@ -150,9 +150,9 @@ To replicate professional book translation without "LLM translationese," context
 
 // 2. CharacterVoiceCard & RelationshipEdge
 {
-  "character_id": "C_IVAN",
+  "character_id": "C_PAVEL",
   "source_names": ["Иван Петрович", "Ваня"],
-  "target_names": {"formal": "Ivan Petrovich", "diminutive": "Vanya"},
+  "target_names": {"formal": "Pavel Petrovich", "diminutive": "Pasha"},
   "voice_profile": {"sentence_length": "clipped", "register": "working_class_slanted", "tics": ["drops auxiliary verbs"]},
   "forbidden_lexicon": ["indeed", "splendid", "perchance"],
   "dyadic_registers": [

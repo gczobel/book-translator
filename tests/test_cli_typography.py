@@ -258,7 +258,7 @@ def test_a_hyphen_between_a_word_and_a_number_is_not_a_raya_finding(
     book: tuple[Path, CountingAdapter], capsys: pytest.CaptureFixture[str]
 ) -> None:
     ws, adapter = book
-    for text in ("Universo Vorkosigan - 05", "Universo Vorkosigan – 05", "Universo Vorkosigan-05"):
+    for text in ("Universo Aurora - 05", "Universo Aurora – 05", "Universo Aurora-05"):
         normalised(ws, text, adapter, capsys)
         assert (BLOCK, "raya") not in findings(ws), text
 
