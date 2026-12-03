@@ -70,3 +70,26 @@ def test_a_hands_off_book_ships_with_its_open_qa_findings_in_the_list(
     assert "QA finding" in report
     assert "Nothing needs a person." not in report
     assert (ws / "ws.es.epub").is_file()
+
+
+def test_an_ePubLibre_error_the_owner_waived_ships_and_is_listed_with_its_reason(
+    ws: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from book_translator import export as export_module
+    from book_translator.style.epl_check import EplFinding
+
+    fake_epubcheck(tmp_path, monkeypatch)
+    bad = EplFinding("Q2_straight", "error", "OEBPS/ch1.xhtml p3", "straight quote")
+    monkeypatch.setattr(export_module, "check_epub", lambda _path: [bad])
+    (ws / "overrides.yaml").write_text(
+        "epl_waivers:\n  - {code: Q2_straight, reason: the page is shaped like a tree}\n",
+        encoding="utf-8",
+    )
+    set_target(ws, source_ids()[1], "Era una tarde tranquila.")
+    main(["run", str(ws)], adapter=CountingAdapter())
+
+    main(["export", str(ws)])
+
+    report = (ws / "report.md").read_text(encoding="utf-8")
+    assert "Q2_straight" in report and "shaped like a tree" in report
+    assert (ws / "ws.es.epub").is_file()

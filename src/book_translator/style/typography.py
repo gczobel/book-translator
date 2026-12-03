@@ -317,6 +317,19 @@ def ellipsis(text: str) -> str:
     return re.sub(rf"(?<=[…?!])({CLOSE_CODE}?)\.(?!\.)", r"\1", text)
 
 
+_ODD_SPACE = re.compile("[\u2000-\u200a]")  # the no-break spaces of numbers are allowed
+_INVISIBLE = re.compile("[\u0080-\u009f\u1ab0-\u1aff\u1dc0-\u1dff\u200c-\u200f\u20d0-\u20ff]")
+
+
+def spacing(text: str) -> str:
+    """P1, E91 (3.x): special spaces become a plain space, control and invisible characters go, a
+    space never doubles, none stays before closing punctuation or after an opening sign."""
+    text = _INVISIBLE.sub("", _ODD_SPACE.sub(" ", text))
+    text = re.sub(r" {2,}", " ", text)
+    text = re.sub(r"\s+(?=[,.;:?!\u2026\u00bb\u201d\u2019)\]])", "", text)
+    return re.sub(r"(?<=[\u00ab\u201c\u2018\u00bf\u00a1(\[])\s+", "", text)
+
+
 RULES: list[tuple[str, Callable[[str], str]]] = [
     ("quotes", quotes),
     ("ellipsis", ellipsis),
@@ -324,6 +337,7 @@ RULES: list[tuple[str, Callable[[str], str]]] = [
     ("inverted_marks", inverted_marks),
     ("numbers", numbers),
     ("months_days", months_days),
+    ("spacing", spacing),
 ]
 
 

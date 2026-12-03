@@ -41,12 +41,20 @@ class GlossaryOverride(_Strict):
     banned: list[str] = []
 
 
+class EplWaiver(_Strict):
+    """An ePubLibre style error the owner accepts on purpose, such as text shaped as a picture."""
+
+    code: str
+    reason: str
+
+
 class Overrides(_Strict):
     variety: Literal["peninsular", "rioplatense", "neutral"] | None = None
     address: list[AddressOverride] = []
     banned_words: list[str] = []
     glossary: list[GlossaryOverride] = []
     notes: list[str] = []
+    epl_waivers: list[EplWaiver] = []
 
 
 def load_overrides(workspace: Path) -> Overrides:

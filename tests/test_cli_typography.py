@@ -287,3 +287,13 @@ def test_a_full_stop_after_an_italic_span_that_ends_in_a_question_mark_is_droppe
     qa(ws, adapter, capsys)
 
     assert target_text(ws, italic) == 'Pensó en <pc id="1">¿Qué demonios…?</pc> Un destello.'
+
+
+def test_spacing_cleans_what_the_epublibre_check_would_flag() -> None:
+    from book_translator.style.typography import spacing
+
+    assert spacing("Hola\u2003mundo  otra vez") == "Hola mundo otra vez"
+    assert spacing("¿ Qué ? dijo , y « sí »") == "¿Qué? dijo, y «sí»"
+    assert spacing("a\u200cb\u0085c") == "abc"
+    assert spacing("—Ya está —dijo.") == "—Ya está —dijo."
+    assert spacing("25\u00a0%") == "25\u00a0%"  # the no-break space of numbers stays
