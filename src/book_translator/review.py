@@ -7,6 +7,7 @@ reader writes their answer under `choice`; an empty choice accepts the recommend
 
 import json
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,9 @@ import yaml
 from pydantic import BaseModel
 
 from book_translator.renderings import has_note
-from book_translator.review_html import write_html
+
+# Front ends add a function here that shows a review file, e.g. as an HTML page.
+RENDERERS: list[Callable[[Path], None]] = []
 
 
 class ReviewError(Exception):
@@ -65,7 +68,8 @@ def write_review(
         )
     document = {"gate": gate, "cards": [c.model_dump() for c in cards], **(extra or {})}
     path.write_text(yaml.safe_dump(document, sort_keys=False, allow_unicode=True, width=100))
-    write_html(path)
+    for render in RENDERERS:
+        render(path)
 
 
 def read_choices(db: sqlite3.Connection, path: Path, gate: str) -> dict[str, str]:

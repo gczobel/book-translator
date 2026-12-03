@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from book_translator.review_page import interactive
+from book_translator.frontends.offline_page import interactive
 
 
 def html_path(review: Path) -> Path:
@@ -68,3 +68,12 @@ def _card(card: dict[str, Any]) -> str:
         f"{chosen}"
         "</article>"
     )
+
+
+def _register() -> None:
+    from book_translator.review import RENDERERS
+
+    RENDERERS.append(write_html)
+
+
+_register()  # importing this front end turns the offline page on

@@ -10,13 +10,13 @@ from pathlib import Path
 from book_translator.bible import Bible
 from book_translator.overrides import apply_stored
 from book_translator.review import (
+    RENDERERS,
     Card,
     read_choices,
     read_choices_file,
     record_choices,
     write_review,
 )
-from book_translator.review_html import write_html
 from book_translator.tk_gate import TK_GATE, apply_tk, review_content
 from book_translator.workspace import DB_NAME
 
@@ -199,7 +199,8 @@ def approve_waiting_gate(workspace: Path, choices_file: Path | None = None) -> s
         choices = read_choices(db, review_path(workspace, gate), gate)
         if choices_file is not None:
             choices.update(read_choices_file(db, choices_file, gate))
-        write_html(review_path(workspace, gate))
+        for render in RENDERERS:
+            render(review_path(workspace, gate))
         record_choices(db, gate, choices)
         APPLIERS[gate](db, choices)
         with db:

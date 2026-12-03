@@ -38,6 +38,7 @@ from book_translator.export import (
     export,
 )
 from book_translator.fonts import FontCoverageError
+from book_translator.frontends import offline_html  # noqa: F401  (shows the cards as a page)
 from book_translator.gates import REVIEW_LEVELS, GateError, approve_waiting_gate, set_review
 from book_translator.inline import InlineCodeError
 from book_translator.interview import defaults, interview
