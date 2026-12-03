@@ -22,18 +22,32 @@ class ReferenceFileError(Exception):
     pass
 
 
-def add_reference(workspace: Path, db: sqlite3.Connection, path: Path, roles: list[str]) -> None:
-    """Copy the reference into the workspace and remember its roles."""
-    if not path.is_file():
-        raise ReferenceFileError(f"cannot read the reference: {path}")
+def add_reference(
+    workspace: Path,
+    db: sqlite3.Connection,
+    path: Path,
+    roles: list[str],
+    original: Path | None = None,
+) -> None:
+    """Copy the reference (and the English original of it, if given) into the workspace."""
+    for file in (path, original):
+        if file is not None and not file.is_file():
+            raise ReferenceFileError(f"cannot read the reference: {file}")
     folder = workspace / DIRECTORY
     folder.mkdir(exist_ok=True)
-    shutil.copyfile(path, folder / path.name)
+    for file in (path, original):
+        if file is not None:
+            shutil.copyfile(file, folder / file.name)
     with db:
         db.execute("create table if not exists stages (stage text primary key, status text)")
         db.execute(
             "insert or replace into settings values (?, ?)",
-            (SETTING, json.dumps({"file": path.name, "roles": roles})),
+            (
+                SETTING,
+                json.dumps(
+                    {"file": path.name, "roles": roles, "original": original and original.name}
+                ),
+            ),
         )
         db.execute("delete from stages where stage = 'tone'")  # a new reference is read again
 

@@ -16,12 +16,13 @@ from book_translator.bible import AddressRule, Bible, GlossaryEntry
 from book_translator.llm import LLM, LLMRequest
 from book_translator.qa import contains
 
-PROMPT_VERSION = "series-v1"
+PROMPT_VERSION = "series-v2"
 _PROMPT = (
     "The sample is an earlier book of the same series, in Spanish. For each listed English term "
     "or name that the sample renders, give the exact Spanish rendering it uses. Then list the "
     "form of address (tú or usted) the listed characters use with each other, where the sample "
-    "shows it. Skip anything the sample does not show. Do not quote sentences."
+    "shows it. Skip anything the sample does not show. Do not quote sentences. When the input has "
+    "an English original and a Spanish edition, match each term across the two texts."
 )
 
 
@@ -41,12 +42,15 @@ class Found(BaseModel):
     address: list[FoundAddress] = []
 
 
-def series_schema(sample: str, terms: set[str], cast: set[str]) -> type[Found]:
+def series_schema(sample: str, terms: set[str], cast: set[str], original: str = "") -> type[Found]:
     class Checked(Found):
         @field_validator("terms")
         @classmethod
         def _only_what_the_sample_shows(cls, value: list[FoundTerm]) -> list[FoundTerm]:
             known = [t for t in value if t.term in terms | cast]
+            if original:  # with the English original, each pair must be visible in both texts
+                unseen = [t.term for t in known if not contains(original, t.term)]
+                known = [t for t in known if t.term not in unseen]
             missing = [t.rendering for t in known if not contains(sample, t.rendering)]
             if missing:
                 raise ValueError(f"not found in the sample: {missing}")
@@ -70,6 +74,7 @@ def read_series(
     sample: str,
     *,
     address: bool = True,
+    original: str = "",
 ) -> None:
     """`address=False` is the glossary-only role: names and terms, never the address grid."""
     bible = Bible.model_validate_json(db.execute("select result from bible").fetchone()[0])
@@ -81,9 +86,11 @@ def read_series(
         model=model,
         prompt=_PROMPT,
         bible_slice=json.dumps({"terms": sorted(terms), "characters": sorted(cast)}),
-        source_text=sample,
+        source_text=sample
+        if not original
+        else json.dumps({"english_original": original, "spanish_edition": sample}),
     )
-    found = llm.call(request, series_schema(sample, terms, cast)).output
+    found = llm.call(request, series_schema(sample, terms, cast, original)).output
     glossary = {g.term: g for g in bible.glossary}
     for t in found.terms:
         old = glossary.get(t.term)
