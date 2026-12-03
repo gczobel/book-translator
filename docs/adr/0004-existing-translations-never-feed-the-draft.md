@@ -14,3 +14,11 @@ for evaluation runs:
 
 A sister-language translation as evidence for the address grid is a possible later
 extension (issue #3). It would only feed the analysis, never the drafter.
+
+## Amendment (2026-12-03): a reference the user supplies
+
+The user may supply a reference for the book being translated: an earlier book of the same series
+(in Spanish, optionally with its English original) or a tone example. It may feed the book's rules
+sheet only: names, terms, tú or usted, register and voice. It never feeds the sentences of the
+draft, and every rule taken from it is recorded with its source. It stays in the workspace and
+never in git. See `docs/plans/translation-process.md`. Evaluation runs switch this off, as above.
