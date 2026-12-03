@@ -26,5 +26,5 @@ terms, quotations or any other content of a book that is being translated or tes
 that is committed or posted: code, tests, docs, ADRs, commit messages, branch names, issues, pull
 requests and comments. Always use generic wording and made-up examples ("a test book", "a loan
 word", "Ana says to Luis…"). Book-specific decisions and evidence stay in the private workspace
-outside the repo. Before opening an issue or PR, search the text for the book's names and remove
-them.
+outside the repo. A deny-list check enforces this; see `docs/agents/privacy.md` before opening an
+issue or PR.

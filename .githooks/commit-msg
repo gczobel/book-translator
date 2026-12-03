@@ -1,0 +1,5 @@
+#!/bin/sh
+# Block a commit message that contains a name from the private deny-list.
+list="${PRIVATE_NAMES_FILE:-$HOME/.config/book-translator/private-names.txt}"
+[ -f "$list" ] || exit 0
+PYTHONPATH=.github/scripts exec python3 -m privacy --names-file "$list" --label "commit message" "$1"
