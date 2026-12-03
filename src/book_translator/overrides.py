@@ -59,6 +59,14 @@ def load_overrides(workspace: Path) -> Overrides:
         raise OverridesError(f"{path.name}: {exc}") from exc
 
 
+def write_overrides(workspace: Path, overrides: Overrides) -> None:
+    """Save the overrides, leaving out everything that is empty."""
+    body = overrides.model_dump(exclude_none=True, exclude_defaults=True)
+    (workspace / OVERRIDES_NAME).write_text(
+        yaml.safe_dump(body, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
+
+
 def _unique(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 

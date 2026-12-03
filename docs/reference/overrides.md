@@ -24,3 +24,10 @@ notes:
   Editing it after that has no effect yet: re-applying a changed override and redoing only the
   affected paragraphs is the separate "redo only what a changed override touches" ticket.
 - Removing an entry from the file does not remove it from a bible that already holds it.
+
+## Writing the file at `init`
+
+`book-translator init book.epub --interview` asks four questions (variety, banned words, key terms
+as `term=rendering`, one register rule), each showing its default, and writes the answers to
+`overrides.yaml`. `--yes` takes every default without asking. Address forms are not asked at
+`init`, because the characters are unknown until the analysis; its gate asks for them.
