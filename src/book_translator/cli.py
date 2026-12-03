@@ -433,6 +433,6 @@ def _approve(path: Path, choices: Path | None = None) -> None:
         sys.exit(f"error: not a workspace: {path}")
     try:
         approve_waiting_gate(path, choices)
-    except (GateError, ReviewError) as exc:
+    except (GateError, ReviewError, OverridesError) as exc:
         sys.exit(f"error: {exc}")
     print(f"Approved. Next: book-translator run {path}")

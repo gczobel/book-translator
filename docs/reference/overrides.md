@@ -20,5 +20,7 @@ notes:
 - Where an override replaces what the analysis suggested, the gate card says so.
 - `banned_words` are a QA finding wherever they appear, and polish and fidelity may not bring them in.
 - `notes` travel with the bible into the draft, polish and fidelity prompts.
-- To change a rule later, edit the file and run again; redoing only the affected paragraphs is
-  planned (ticket for "redo only what a changed override touches").
+- The file is merged into the bible before the analysis gate and again when the gate is approved.
+  Editing it after that has no effect yet: re-applying a changed override and redoing only the
+  affected paragraphs is the separate "redo only what a changed override touches" ticket.
+- Removing an entry from the file does not remove it from a bible that already holds it.

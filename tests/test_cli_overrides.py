@@ -10,8 +10,13 @@ import yaml
 
 from book_translator import main
 from book_translator.bible import Bible
-from book_translator.overrides import Overrides, apply_overrides
-from test_cli_bible_part2 import EPUB, Part2Adapter, part2
+from book_translator.overrides import (
+    AddressOverride,
+    GlossaryOverride,
+    Overrides,
+    apply_overrides,
+)
+from test_cli_bible_part2 import EPUB, PART1, Part2Adapter, part2
 from test_cli_gate import GLOSSARY, REVIEW, adapter, bible, cards
 
 
@@ -98,18 +103,16 @@ def test_a_misspelt_key_is_refused_not_ignored(ws: Path) -> None:
 
 
 def test_applying_twice_changes_nothing() -> None:
-    base = Bible.model_validate_json(
-        json.dumps(
-            {
-                **__import__("test_cli_bible_part2").PART1,
-                **part2(),
-            }
-        )
+    base = Bible.model_validate_json(json.dumps({**PART1, **part2(glossary=GLOSSARY)}))
+    overrides = Overrides(
+        banned_words=["x"],
+        notes=["n"],
+        address=[AddressOverride(speaker="Hiram", addressee="Sir Simon", form="tú")],
+        glossary=[GlossaryOverride(term="ghost", rendering="espectro", banned=["fantasma"])],
     )
-    overrides = Overrides(banned_words=["x"], notes=["n"])
 
-    once, _ = apply_overrides(base, overrides)
-    twice, _ = apply_overrides(once, overrides)
+    once = apply_overrides(base, overrides)
+    twice = apply_overrides(once, overrides)
 
     assert once == twice
 
@@ -132,3 +135,40 @@ def test_an_owner_banned_word_is_a_qa_finding_anywhere_in_the_translation(
     qa(ws, adapter, capsys)
 
     assert (block, "banned_word") in findings(ws)
+
+
+def test_an_override_with_a_chapter_range_leaves_the_pairs_other_ranges_alone() -> None:
+    base = Bible.model_validate_json(json.dumps({**PART1, **part2()}))
+    override = AddressOverride(
+        speaker="Sir Simon", addressee="Hiram", form="usted", from_chapter=1, to_chapter=1
+    )
+
+    merged = apply_overrides(base, Overrides(address=[override]))
+
+    ranges = [
+        (r.from_chapter, r.to_chapter, r.form)
+        for r in merged.address_grid
+        if r.speaker == "Sir Simon"
+    ]
+    assert (3, None, "usted") in ranges and (1, 2, "tú") in ranges and (1, 1, "usted") in ranges
+
+
+def test_polish_and_fidelity_may_not_bring_in_an_owner_banned_word_even_capitalised() -> None:
+    from book_translator.stages.fidelity import check_rewrite
+
+    bible = Bible.model_validate_json(json.dumps({**PART1, **part2()}))
+    bible = apply_overrides(bible, Overrides(banned_words=["chiripa"]))
+
+    with pytest.raises(ValueError, match="banned"):
+        check_rewrite("Fue suerte.", "Chiripa, fue.", bible, "block 1")
+    check_rewrite("Fue una chiripada.", "Fue una chiripada.", bible, "block 1")
+
+
+def test_approving_with_a_bad_overrides_file_is_a_message_not_a_traceback(ws: Path) -> None:
+    main(["run", str(ws)], adapter=adapter())
+    write_overrides(ws, address=[{"speaker": "Nobody", "addressee": "Hiram", "form": "tú"}])
+
+    with pytest.raises(SystemExit) as stop:
+        main(["approve", str(ws)])
+
+    assert "Nobody" in str(stop.value)

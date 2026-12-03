@@ -63,9 +63,8 @@ def _unique(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
 
-def apply_overrides(bible: Bible, overrides: Overrides) -> tuple[Bible, list[str]]:
-    """The bible with the overrides merged in, and what each one replaced."""
-    changes: list[str] = []
+def apply_overrides(bible: Bible, overrides: Overrides) -> Bible:
+    """The bible with the overrides merged in; each replaced rule keeps a note saying so."""
     grid = list(bible.address_grid)
     for o in overrides.address:
         same = [
@@ -74,20 +73,16 @@ def apply_overrides(bible: Bible, overrides: Overrides) -> tuple[Bible, list[str
             if (r.speaker, r.addressee, r.from_chapter, r.to_chapter)
             == (o.speaker, o.addressee, o.from_chapter, o.to_chapter)
         ]
-        if not same:
+        if not same and o.from_chapter is None and o.to_chapter is None:
             same = [r for r in grid if (r.speaker, r.addressee) == (o.speaker, o.addressee)]
         suggested = same[0].form if same else None
-        note = (
-            f"Set by the owner; the analysis suggested {suggested}."
-            if suggested and suggested != o.form
-            else "Set by the owner."
-        )
+        note = same[0].note if same and same[0].note else "Set by the owner."
+        if suggested and suggested != o.form and not same[0].note:
+            note = f"Set by the owner; the analysis suggested {suggested}."
         replacement = AddressRule(**o.model_dump(), note=note)
         at = grid.index(same[0]) if same else len(grid)  # keep the rule where it was
         grid = [r for r in grid if r not in same]
         grid.insert(at, replacement)
-        if suggested and suggested != o.form:
-            changes.append(f"{o.speaker} to {o.addressee}: {o.form} (analysis: {suggested})")
     glossary = list(bible.glossary)
     for g in overrides.glossary:
         old = next((e for e in glossary if e.term == g.term), None)
@@ -98,13 +93,13 @@ def apply_overrides(bible: Bible, overrides: Overrides) -> tuple[Bible, list[str
             banned_variants=[b for b in banned if b != g.rendering],
             origin="owner",
             note=(
-                f"Set by the owner; the analysis suggested {old.rendering}."
+                old.note
+                if old and old.note
+                else f"Set by the owner; the analysis suggested {old.rendering}."
                 if old and old.rendering != g.rendering
                 else "Set by the owner."
             ),
         )
-        if old and old.rendering != g.rendering:
-            changes.append(f"{g.term}: {g.rendering} (analysis: {old.rendering})")
         at = glossary.index(old) if old else len(glossary)
         glossary = [e for e in glossary if e.term != g.term]
         glossary.insert(at, entry)
@@ -117,7 +112,7 @@ def apply_overrides(bible: Bible, overrides: Overrides) -> tuple[Bible, list[str
         }
     )
     try:
-        return Bible.model_validate(merged.model_dump()), changes
+        return Bible.model_validate(merged.model_dump())
     except ValidationError as exc:
         raise OverridesError(f"{OVERRIDES_NAME}: {exc.errors()[0]['msg']}") from exc
 
@@ -129,7 +124,7 @@ def apply_stored(db: sqlite3.Connection) -> None:
     row = db.execute("select result from bible").fetchone()
     if row is None:
         return
-    merged, _ = apply_overrides(Bible.model_validate_json(row[0]), overrides)
+    merged = apply_overrides(Bible.model_validate_json(row[0]), overrides)
     with db:
         db.execute("delete from bible")
         db.execute("insert into bible values (?)", (merged.model_dump_json(),))
