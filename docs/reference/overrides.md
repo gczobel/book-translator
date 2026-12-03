@@ -43,3 +43,13 @@ at most 120 words, and stores that description in the bible (`tone`, with the fi
 A description that repeats eight or more words of the reference in a row is refused and retried, so
 no sentence of the reference can reach the bible. The reference is copied into the workspace's
 `reference/` folder and never leaves it.
+
+## A series reference
+
+`--reference earlier-book.epub --role series` (EPUB or plain text, in Spanish) gives the model the
+English names and terms of this book plus the first 15,000 words of the earlier one. It reports
+how the earlier book renders each, and which form of address the characters use. A rendering the
+sample does not contain is refused. Accepted renderings enter the glossary with origin `series`
+and the file as source; address forms enter the grid with a note. The analysis gate shows each with
+its source, and your `overrides.yaml` wins over all of it. The earlier book's English original
+(stronger matching) is a later ticket.
