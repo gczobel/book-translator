@@ -177,7 +177,7 @@ def test_an_epublibre_style_error_fails_the_command_and_says_what_to_fix(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from book_translator import export as export_module
-    from book_translator.epl_check import EplFinding
+    from book_translator.style.epl_check import EplFinding
 
     fake_epubcheck(tmp_path, monkeypatch)
     bad = EplFinding("E1_dots", "error", "OEBPS/ch1.xhtml p3", "three dots: write …")

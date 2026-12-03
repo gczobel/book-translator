@@ -3,8 +3,8 @@
 import sqlite3
 
 from book_translator.bible import StyleSheet
-from book_translator.dialogue import break_paragraphs, lay_out, relayout
 from book_translator.epub import open_epub
+from book_translator.style.dialogue import break_paragraphs, lay_out, relayout
 from test_cli_bible_part2 import EPUB
 from test_cli_draft import source_ids
 
