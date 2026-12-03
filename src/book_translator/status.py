@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from book_translator.budget import CAP_SETTING
+from book_translator.chapters import limit as chapter_limit
 from book_translator.epub import open_epub
 from book_translator.qa import Finding, stored_accepted, stored_findings
 from book_translator.qa import render as render_report
@@ -47,6 +48,7 @@ class Status:
     gate: Gate | None
     qa_findings: tuple[Finding, ...] = ()
     qa_accepted: tuple[tuple[Finding, str], ...] = ()
+    translated_through: int | None = None  # the chapter limit of `run --until-chapter`
 
 
 def waiting_gate(db: sqlite3.Connection, workspace: Path) -> Gate | None:
@@ -80,6 +82,7 @@ def read_status(workspace: Path) -> Status:
         gate = waiting_gate(db, workspace) if "stages" in tables else None
         qa_findings = tuple(stored_findings(db))
         qa_accepted = tuple(stored_accepted(db))
+        through = chapter_limit(db)
     finally:
         db.close()
     total = len(open_epub(workspace / SOURCE_NAME).book().chapters)
@@ -93,6 +96,7 @@ def read_status(workspace: Path) -> Status:
         gate=gate,
         qa_findings=qa_findings,
         qa_accepted=qa_accepted,
+        translated_through=through,
     )
 
 
@@ -106,6 +110,10 @@ def render(status: Status, workspace: Path) -> str:
         f"Progress: {status.chapters_done} of {status.chapters_total} chapters extracted",
         f"Spent: ${status.spent_usd:.2f} of ${status.cap_usd:.2f} cap",
     ]
+    if status.translated_through is not None:
+        lines.append(
+            f"Translating chapters 1-{status.translated_through} of {status.chapters_total}"
+        )
     if status.gate is None:
         lines.append("Review gate: none waiting")
         if status.qa_findings:

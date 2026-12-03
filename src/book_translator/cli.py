@@ -10,6 +10,7 @@ from pathlib import Path
 
 from book_translator import workspace
 from book_translator.budget import CapReachedError, set_cap
+from book_translator.chapters import set_limit
 from book_translator.claude_code_adapter import (
     DEFAULT_PAUSE_AT,
     BackendUnavailableError,
@@ -118,6 +119,13 @@ def _parser() -> argparse.ArgumentParser:
         " stop at the gates (default: the level already set, else key)",
     )
     run_cmd.add_argument(
+        "--until-chapter",
+        type=int,
+        metavar="N",
+        help="translate only chapters 1..N now (the analysis still covers the whole book);"
+        " run again with a larger N to continue; export waits until every chapter is done",
+    )
+    run_cmd.add_argument(
         "--reference",
         type=Path,
         help="a Spanish text (EPUB or plain text) whose voice the translation should match",
@@ -207,6 +215,10 @@ def main(
                 search = WikiSearch()
         if args.cap is not None:
             set_cap(args.workspace / workspace.DB_NAME, args.cap)
+        if args.until_chapter is not None:
+            if args.until_chapter < 1:
+                sys.exit("error: --until-chapter must be 1 or more")
+            set_limit(args.workspace / workspace.DB_NAME, args.until_chapter)
         if args.review is not None:
             set_review(args.workspace / workspace.DB_NAME, args.review)
         if args.reference is not None:

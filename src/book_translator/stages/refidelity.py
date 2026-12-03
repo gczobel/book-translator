@@ -10,6 +10,7 @@ Corrections are recorded in `polish_edits` under this stage's name.
 import sqlite3
 
 from book_translator.bible import Bible
+from book_translator.chapters import limit as chapter_limit
 from book_translator.config import DEFAULT_FIDELITY_RETRIES
 from book_translator.epub import Epub
 from book_translator.llm import LLM
@@ -51,7 +52,7 @@ def recheck(
     """Re-check every scene not yet re-checked. A scene's outcome is written in one step."""
     done = {str(r[0]) for r in db.execute("select first_block from rechecked_scenes")}
     allowed = retries(db)
-    all_scenes = scenes(source)
+    all_scenes = scenes(source, chapter_limit(db))
     for index, scene in enumerate(all_scenes):
         if scene.ids[0] in done:
             continue

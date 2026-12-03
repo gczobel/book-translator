@@ -18,6 +18,7 @@ from typing import Annotated, Any, Literal, get_args
 from pydantic import BaseModel, BeforeValidator, Field, PrivateAttr, model_validator
 
 from book_translator.bible import Bible
+from book_translator.chapters import limit as chapter_limit
 from book_translator.epub import Epub
 from book_translator.inline import EncodedBlock, InlineCodeError
 from book_translator.llm import LLM, LLMRequest
@@ -96,10 +97,10 @@ class Scene:
     ids: list[str]
 
 
-def scenes(source: Epub) -> list[Scene]:
+def scenes(source: Epub, through: int | None = None) -> list[Scene]:
     return [
         Scene(chapter, [b.id for b in scene.blocks])
-        for chapter, ch in enumerate(source.book().chapters)
+        for chapter, ch in enumerate(source.book().chapters[:through])
         for scene in ch.scenes
     ]
 
@@ -255,7 +256,7 @@ def review(
     """Review every scene not yet reviewed. A scene's edits are applied in one step."""
     require_no_open_tks(db)
     done = {str(r[0]) for r in db.execute("select first_block from reviewed_scenes")}
-    all_scenes = scenes(source)
+    all_scenes = scenes(source, chapter_limit(db))
     for index, scene in enumerate(all_scenes):
         if scene.ids[0] in done:
             continue
