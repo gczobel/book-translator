@@ -12,10 +12,10 @@ from pathlib import Path
 
 from book_translator.epub import open_epub
 
-ROLES = ("tone",)
+ROLES = ("tone", "series")
 DIRECTORY = "reference"
 SETTING = "reference"
-SAMPLE_WORDS = 3000
+SAMPLE_WORDS = {"tone": 3000, "series": 15000}  # words read, by role
 
 
 class ReferenceFileError(Exception):
@@ -44,8 +44,8 @@ def stored(db: sqlite3.Connection) -> dict[str, object] | None:
     return loaded
 
 
-def sample_of(workspace: Path, name: str) -> str:
-    """The first SAMPLE_WORDS words of the reference (an EPUB or a plain-text file)."""
+def sample_of(workspace: Path, name: str, role: str = "tone") -> str:
+    """The first words of the reference for a role (an EPUB or a plain-text file)."""
     path = workspace / DIRECTORY / name
     if path.suffix.lower() == ".epub":
         source = open_epub(path)
@@ -57,4 +57,4 @@ def sample_of(workspace: Path, name: str) -> str:
         )
     else:
         text = path.read_text(encoding="utf-8")
-    return " ".join(text.split()[:SAMPLE_WORDS])
+    return " ".join(text.split()[: SAMPLE_WORDS[role]])

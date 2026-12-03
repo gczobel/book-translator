@@ -44,6 +44,7 @@ from book_translator.stages.enrich import (
 )
 from book_translator.stages.extract import Extraction, extraction_request
 from book_translator.stages.research import book_title, research
+from book_translator.stages.series import read_series
 from book_translator.stages.tone import describe as describe_tone
 from book_translator.style import (
     lexicon,  # noqa: F401  (registers the variety QA check)
@@ -95,6 +96,7 @@ def run(
         _completion(db, llm, progress)
         _enrichment(db, llm, search, progress)
         _tone(db, workspace, llm, progress)
+        _series(db, workspace, llm, progress)
         _analysis_gate(db, workspace, progress)
         _draft(db, workspace, llm, progress)
         _tk_resolution(db, workspace, llm, progress)
@@ -235,6 +237,20 @@ def _tone(db: sqlite3.Connection, workspace: Path, llm: LLM, progress: Progress)
     describe_tone(db, llm, STAGE_MODELS["tone"], name, sample_of(workspace, name))
     _set_status(db, "tone", "done")
     progress.end("tone")
+
+
+def _series(db: sqlite3.Connection, workspace: Path, llm: LLM, progress: Progress) -> None:
+    """Read an earlier series book, if the owner gave one, into the bible. Before the gate."""
+    ref = reference_setting(db)
+    if ref is None or "series" not in ref["roles"]:  # type: ignore[operator]
+        return
+    ready = _status(db, "enrichment") == "done" and _status(db, f"{ANALYSIS} gate") is None
+    if not _begin(db, progress, "series", ready=ready):
+        return
+    name = str(ref["file"])
+    read_series(db, llm, STAGE_MODELS["series"], name, sample_of(workspace, name, "series"))
+    _set_status(db, "series", "done")
+    progress.end("series")
 
 
 def _draft(db: sqlite3.Connection, workspace: Path, llm: LLM, progress: Progress) -> None:

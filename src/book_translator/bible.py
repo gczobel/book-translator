@@ -116,8 +116,8 @@ class GlossaryEntry(BaseModel):
     banned_variants: list[str] = []
     context_rule: str = ""
     origin: Annotated[
-        Literal["extracted", "researched", "established", "owner"],
-        BeforeValidator(choice("extracted", "researched", "established", "owner")),
+        Literal["extracted", "researched", "established", "owner", "series"],
+        BeforeValidator(choice("extracted", "researched", "established", "owner", "series")),
     ]
     source: str = ""  # where an established rendering was found
     note: str = ""  # set when the owner's overrides replaced what the analysis suggested
