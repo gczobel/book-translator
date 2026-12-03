@@ -20,6 +20,7 @@ STAGE_MODELS: dict[str, str] = {
     "analysis": "anthropic:claude-sonnet-5-5",
     "consolidation": "anthropic:claude-opus-5-5",
     "enrichment": "anthropic:claude-sonnet-5-5",
+    "tone": "anthropic:claude-sonnet-5-5",
     "draft": "anthropic:claude-sonnet-5-5",
     "tk_resolution": "anthropic:claude-opus-5-5",
     "fidelity": "anthropic:claude-sonnet-5-5",

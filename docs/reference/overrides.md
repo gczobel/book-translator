@@ -34,3 +34,12 @@ notes:
 as `term=rendering`, one register rule), each showing its default, and writes the answers to
 `overrides.yaml`. `--yes` takes every default without asking. Address forms are not asked at
 `init`, because the characters are unknown until the analysis; its gate asks for them.
+
+## A tone reference
+
+`book-translator run WORKSPACE --reference voice.txt --role tone` reads the first 3,000 words of a
+Spanish text (plain text or EPUB) the owner likes, asks the model for a description of its voice in
+at most 120 words, and stores that description in the bible (`tone`, with the file it came from).
+A description that repeats eight or more words of the reference in a row is refused and retried, so
+no sentence of the reference can reach the bible. The reference is copied into the workspace's
+`reference/` folder and never leaves it.

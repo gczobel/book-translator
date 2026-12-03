@@ -96,3 +96,10 @@ _Avoid_: checkpoint, approval step
 An existing published translation of a test book, used only to judge the
 quality of our output, never as input to translating it.
 _Avoid_: gold standard, ground truth
+
+**Reference**:
+A text the owner supplies for the book being translated, with a role (today: tone).
+It feeds the book bible (the voice, later names and terms) and never the sentences of
+the draft; each rule taken from it records its source. It stays in the workspace, never
+in git (ADR 0004, amended).
+_Avoid_: sample, model text

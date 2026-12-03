@@ -179,6 +179,13 @@ class Part2(BaseModel):
             raise ValueError(f"address rules for characters outside the cast: {unknown}")
 
 
+class Tone(BaseModel):
+    """The voice the owner wants, described from a reference text (never its sentences)."""
+
+    description: str
+    source: str  # the reference file it came from
+
+
 class Bible(Part2):
     profile: Profile
     style: StyleSheet
@@ -186,6 +193,7 @@ class Bible(Part2):
     voice_cards: list[VoiceCard] = []
     banned_words: list[str] = []  # the owner's words that must never appear in the translation
     owner_notes: list[str] = []  # the owner's free rules, such as the register of a group
+    tone: Tone | None = None
 
     @model_validator(mode="before")
     @classmethod

@@ -51,6 +51,7 @@ from book_translator.overrides import Overrides, OverridesError, load_overrides,
 from book_translator.progress import Progress
 from book_translator.pydantic_ai_adapter import PydanticAIAdapter
 from book_translator.qa import WaiverError, print_report, unwaive, waive
+from book_translator.reference import ROLES, ReferenceFileError, add_reference
 from book_translator.report import REPORT_NAME as BOOK_REPORT_NAME
 from book_translator.review import ReviewError
 from book_translator.run import run
@@ -114,6 +115,17 @@ def _parser() -> argparse.ArgumentParser:
         choices=REVIEW_LEVELS,
         help="none: take the recommended answer at every review gate and never stop; key and full"
         " stop at the gates (default: the level already set, else key)",
+    )
+    run_cmd.add_argument(
+        "--reference",
+        type=Path,
+        help="a Spanish text (EPUB or plain text) whose voice the translation should match",
+    )
+    run_cmd.add_argument(
+        "--role",
+        action="append",
+        choices=ROLES,
+        help="what the reference is for (tone: its voice only; never its sentences)",
     )
     run_cmd.add_argument(
         "--pause-at",
@@ -196,6 +208,8 @@ def main(
             set_cap(args.workspace / workspace.DB_NAME, args.cap)
         if args.review is not None:
             set_review(args.workspace / workspace.DB_NAME, args.review)
+        if args.reference is not None:
+            _add_reference(args)
         try:
             load_overrides(args.workspace)
         except OverridesError as exc:
@@ -450,6 +464,18 @@ def _print_structure(book: Book) -> None:
     for label, parts in (("Front matter", book.front), ("Back matter", book.back)):
         if parts:
             print(f"{label}: " + ", ".join(p.kind for p in parts))
+
+
+def _add_reference(args: argparse.Namespace) -> None:
+    if not args.role:
+        sys.exit("error: --reference needs --role (tone)")
+    db = sqlite3.connect(args.workspace / workspace.DB_NAME)
+    try:
+        add_reference(args.workspace, db, args.reference, sorted(set(args.role)))
+    except ReferenceFileError as exc:
+        sys.exit(f"error: {exc}")
+    finally:
+        db.close()
 
 
 def _approve(path: Path, choices: Path | None = None) -> None:
