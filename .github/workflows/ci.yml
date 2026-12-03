@@ -33,6 +33,21 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      # Test-book names stay out of the public repo (docs/agents/privacy.md). The deny-list is a
+      # repository secret; without it the check skips, and it prints file:line only.
+      - name: Private names in tracked files
+        env:
+          PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}
+        run: git ls-files -z | xargs -0 env PYTHONPATH=.github/scripts python3 -m privacy
+      - name: Private names in the pull request text
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          PYTHONPATH=.github/scripts python3 -m privacy --label "PR title" --text "$PR_TITLE"
+          PYTHONPATH=.github/scripts python3 -m privacy --label "PR body" --text "$PR_BODY"
 
   lint:
     name: lint
