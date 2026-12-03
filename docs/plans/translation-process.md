@@ -1,6 +1,6 @@
 # The translation process: modes, rules sheet, references, split between code and skill
 
-Agreed with the owner on 2026-12-03, after the Vorpatril test run showed that the flow had turned
+Agreed with the owner on 2026-12-03, after a first test run showed that the flow had turned
 into a constant chat. The test book is paused. Nothing here is built yet.
 
 ## Goal

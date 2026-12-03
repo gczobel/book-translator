@@ -18,7 +18,7 @@ def test_a_capital_letter_does_not_count_as_losing_a_locked_rendering() -> None:
     bible = bible_locking("cúpula")
 
     # The owner's name for the place capitalises the locked common noun.
-    check_rewrite("La cúpula Solstice era vieja.", "La Cúpula de Solsticio era vieja.", bible, "b")
+    check_rewrite("La cúpula Aurora era vieja.", "La Cúpula de Aurora era vieja.", bible, "b")
     check_rewrite("Cúpula, dijo.", "cúpula, dijo.", bible, "b")
 
 

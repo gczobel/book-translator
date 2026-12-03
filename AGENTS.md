@@ -13,3 +13,13 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Privacy of the test books (MUST)
+
+This repository is public. **MUST NEVER** write the title, author, character names, places, invented
+terms, quotations or any other content of a book that is being translated or tested into anything
+that is committed or posted: code, tests, docs, ADRs, commit messages, branch names, issues, pull
+requests and comments. Always use generic wording and made-up examples ("a test book", "a loan
+word", "Ana says to Luis…"). Book-specific decisions and evidence stay in the private workspace
+outside the repo. Before opening an issue or PR, search the text for the book's names and remove
+them.
