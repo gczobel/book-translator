@@ -113,3 +113,21 @@ def test_the_sample_reaches_only_the_series_request(ws: Path, earlier: Path) -> 
     }
     assert holders == {"series"}
     assert {"draft"} <= {r.stage for r in seen}
+
+
+def test_glossary_only_takes_the_terms_and_leaves_the_address_grid_alone(
+    ws: Path, earlier: Path
+) -> None:
+    before = bible_after_run(ws, earlier, "glossary-only")
+
+    ghost = next(g for g in before["glossary"] if g["term"] == "ghost")
+    assert ghost["rendering"] == "fantasma"
+    assert all(r["note"] == "" for r in before["address_grid"])
+
+
+def bible_after_run(ws: Path, earlier: Path, role: str) -> dict[str, Any]:
+    main(
+        ["run", str(ws), "--reference", str(earlier), "--role", role],
+        adapter=SeriesAdapter([GOOD]),
+    )
+    return bible(ws)

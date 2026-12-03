@@ -242,13 +242,16 @@ def _tone(db: sqlite3.Connection, workspace: Path, llm: LLM, progress: Progress)
 def _series(db: sqlite3.Connection, workspace: Path, llm: LLM, progress: Progress) -> None:
     """Read an earlier series book, if the owner gave one, into the bible. Before the gate."""
     ref = reference_setting(db)
-    if ref is None or "series" not in ref["roles"]:  # type: ignore[operator]
+    roles: list[str] = ref["roles"] if ref else []  # type: ignore[assignment]
+    if "series" not in roles and "glossary-only" not in roles:
         return
     ready = _status(db, "enrichment") == "done" and _status(db, f"{ANALYSIS} gate") is None
     if not _begin(db, progress, "series", ready=ready):
         return
-    name = str(ref["file"])
-    read_series(db, llm, STAGE_MODELS["series"], name, sample_of(workspace, name, "series"))
+    name = str(ref["file"]) if ref else ""
+    wide = "series" in roles  # series takes the address grid too; glossary-only does not
+    sample = sample_of(workspace, name, "series" if wide else "glossary-only")
+    read_series(db, llm, STAGE_MODELS["series"], name, sample, address=wide)
     _set_status(db, "series", "done")
     progress.end("series")
 

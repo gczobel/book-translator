@@ -62,7 +62,16 @@ def series_schema(sample: str, terms: set[str], cast: set[str]) -> type[Found]:
     return Checked
 
 
-def read_series(db: sqlite3.Connection, llm: LLM, model: str, name: str, sample: str) -> None:
+def read_series(
+    db: sqlite3.Connection,
+    llm: LLM,
+    model: str,
+    name: str,
+    sample: str,
+    *,
+    address: bool = True,
+) -> None:
+    """`address=False` is the glossary-only role: names and terms, never the address grid."""
     bible = Bible.model_validate_json(db.execute("select result from bible").fetchone()[0])
     terms = {g.term for g in bible.glossary}
     cast = {m.name for m in bible.cast}
@@ -88,7 +97,7 @@ def read_series(db: sqlite3.Connection, llm: LLM, model: str, name: str, sample:
             note=f"From the series reference {name}.",
         )
     grid = list(bible.address_grid)
-    for a in found.address:
+    for a in found.address if address else []:
         same = [r for r in grid if (r.speaker, r.addressee) == (a.speaker, a.addressee)]
         at = grid.index(same[0]) if same else len(grid)
         grid = [r for r in grid if r not in same]
