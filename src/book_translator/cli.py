@@ -49,6 +49,7 @@ from book_translator.llm import (
 from book_translator.progress import Progress
 from book_translator.pydantic_ai_adapter import PydanticAIAdapter
 from book_translator.qa import WaiverError, print_report, unwaive, waive
+from book_translator.report import REPORT_NAME as BOOK_REPORT_NAME
 from book_translator.review import ReviewError
 from book_translator.run import run
 from book_translator.search import Search, WikiSearch
@@ -301,7 +302,8 @@ def _export(path: Path) -> None:
     epl = (path / EPL_REPORT_NAME).read_text(encoding="utf-8").strip().splitlines()[-1]
     print(
         f"Exported: {out}\nepubcheck report: {path / REPORT_NAME}\n"
-        f"ePubLibre style report: {path / EPL_REPORT_NAME} ({epl})"
+        f"ePubLibre style report: {path / EPL_REPORT_NAME} ({epl})\n"
+        f"Translation report: {path / BOOK_REPORT_NAME}"
     )
 
 

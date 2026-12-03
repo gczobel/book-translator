@@ -16,7 +16,10 @@ from book_translator.config import STAGE_MODELS
 from book_translator.credits import EPUBLIBRE, Credits, add_credits_page, remove_branding
 from book_translator.epub import Epub, open_epub
 from book_translator.epubcheck import Validator, locate
+from book_translator.gates import review_level
 from book_translator.qa import QAFailedError, require_qa_clean, setting
+from book_translator.report import REPORT_NAME as BOOK_REPORT_NAME
+from book_translator.report import build_report
 from book_translator.structure import Book
 from book_translator.style.epl_check import check_epub, render
 from book_translator.tk_gate import OpenTKError, require_no_open_tks
@@ -68,6 +71,7 @@ def export(workspace: Path, validator: Validator | None = None) -> Path:
     (workspace / REPORT_NAME).write_text(result.report, encoding="utf-8")
     style = check_epub(out)
     (workspace / EPL_REPORT_NAME).write_text(render(style), encoding="utf-8")
+    (workspace / BOOK_REPORT_NAME).write_text(build_report(workspace, style), encoding="utf-8")
     if not result.passed:
         raise ValidationFailedError(result.report)
     if errors := [f for f in style if f.severity == "error"]:
@@ -80,7 +84,8 @@ def _require_ready(db: sqlite3.Connection) -> None:
     if not {"stages", "tks", "targets"} <= tables:
         raise ExportError("nothing to export yet: run `book-translator run` first")
     try:
-        require_qa_clean(db)
+        if review_level(db) != "none":  # a hands-off book ships with its findings in the report
+            require_qa_clean(db)
         require_no_open_tks(db)
     except (QAFailedError, OpenTKError) as exc:
         raise ExportError(str(exc)) from exc
