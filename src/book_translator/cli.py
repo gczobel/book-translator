@@ -37,7 +37,7 @@ from book_translator.export import (
     export,
 )
 from book_translator.fonts import FontCoverageError
-from book_translator.gates import GateError, approve_waiting_gate
+from book_translator.gates import REVIEW_LEVELS, GateError, approve_waiting_gate, set_review
 from book_translator.inline import InlineCodeError
 from book_translator.llm import (
     Adapter,
@@ -93,6 +93,12 @@ def _parser() -> argparse.ArgumentParser:
     run_cmd.add_argument("--cap", type=float, help="set a new spending cap in USD before running")
     run_cmd.add_argument(
         "--quiet", action="store_true", help="do not print progress lines on stderr"
+    )
+    run_cmd.add_argument(
+        "--review",
+        choices=REVIEW_LEVELS,
+        help="none: take the recommended answer at every review gate and never stop; key and full"
+        " stop at the gates (default: the level already set, else key)",
     )
     run_cmd.add_argument(
         "--pause-at",
@@ -173,6 +179,8 @@ def main(
                 search = WikiSearch()
         if args.cap is not None:
             set_cap(args.workspace / workspace.DB_NAME, args.cap)
+        if args.review is not None:
+            set_review(args.workspace / workspace.DB_NAME, args.review)
         try:
             with workspace.locked(args.workspace):
                 run(args.workspace, adapter, search, Progress(None, quiet=args.quiet))

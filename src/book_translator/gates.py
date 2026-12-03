@@ -20,6 +20,8 @@ from book_translator.tk_gate import TK_GATE, apply_tk, review_content
 from book_translator.workspace import DB_NAME
 
 ANALYSIS = "analysis"
+REVIEW_LEVELS = ("none", "key", "full")
+DEFAULT_REVIEW = "key"
 THOUGHT_SETTINGS = ("italics", "plain", "quotation marks")
 
 
@@ -108,11 +110,43 @@ def write_analysis_review(db: sqlite3.Connection, workspace: Path) -> None:
     write_review(db, review_path(workspace, ANALYSIS), ANALYSIS, cards)
 
 
+def set_review(database: Path, level: str) -> None:
+    """Remember the review level of this workspace: `none` never stops at a gate."""
+    db = sqlite3.connect(database)
+    try:
+        with db:
+            db.execute("insert or replace into settings values ('review', ?)", (level,))
+    finally:
+        db.close()
+
+
+def review_level(db: sqlite3.Connection) -> str:
+    row = db.execute("select value from settings where key = 'review'").fetchone()
+    return str(row[0]) if row else DEFAULT_REVIEW
+
+
+def mark_automatic(db: sqlite3.Connection, gate: str) -> None:
+    """Note that a gate was passed without a person, for the report."""
+    with db:
+        db.execute("create table if not exists automatic_gates (gate text primary key)")
+        db.execute("insert or replace into automatic_gates values (?)", (gate,))
+
+
 def skip_analysis_review(db: sqlite3.Connection) -> None:
     """Unattended run: take every recommendation without writing a review file."""
     choices = {c.id: c.recommended for c in _stored_analysis_cards(db)}
     record_choices(db, ANALYSIS, choices)
     apply_analysis(db, choices)
+    mark_automatic(db, ANALYSIS)
+
+
+def accept_tk_recommendations(db: sqlite3.Connection) -> None:
+    """Unattended run: take every recommendation of the TK gate without writing a review file."""
+    cards, _ = review_content(db)
+    choices = {c.id: c.recommended for c in cards}
+    record_choices(db, TK_GATE, choices)
+    apply_tk(db, choices, resolver="automatic")
+    mark_automatic(db, TK_GATE)
 
 
 def apply_analysis(db: sqlite3.Connection, choices: dict[str, str]) -> None:
