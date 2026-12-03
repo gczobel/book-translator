@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from book_translator.bible import Bible
+from book_translator.chapters import limit as chapter_limit
 from book_translator.epub import Epub
 from book_translator.inline import EncodedBlock, InlineCodeError
 from book_translator.tolerance import plain as fold
@@ -465,7 +466,7 @@ def load_context(db: sqlite3.Connection, source: Epub, bible: Bible) -> QAContex
         targets[str(block)].append(str(text))
     sources = {
         b.id: source.encode_block(b.id)
-        for chapter in source.book().chapters
+        for chapter in source.book().chapters[: chapter_limit(db)]
         for scene in chapter.scenes
         for b in scene.blocks
     }

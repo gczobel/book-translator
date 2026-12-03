@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from book_translator import tk
 from book_translator.bible import Bible
+from book_translator.chapters import limit as chapter_limit
 from book_translator.epub import Epub
 from book_translator.inline import EncodedBlock, InlineCodeError
 from book_translator.llm import LLM, LLMRequest
@@ -56,9 +57,9 @@ class Passage:
     after: list[str]
 
 
-def passages(source: Epub) -> list[Passage]:
+def passages(source: Epub, through: int | None = None) -> list[Passage]:
     out: list[Passage] = []
-    for chapter, ch in enumerate(source.book().chapters):
+    for chapter, ch in enumerate(source.book().chapters[:through]):
         for scene in ch.scenes:
             ids = [b.id for b in scene.blocks]
             start = 0
@@ -156,7 +157,7 @@ def draft(
         for b in scene.blocks
     ]
     text_of = {b.id: b.text for b in blocks}
-    all_passages = passages(source)
+    all_passages = passages(source, chapter_limit(db))
     for index, passage in enumerate(all_passages):
         if passage.ids[0] in done:
             continue

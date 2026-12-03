@@ -75,3 +75,12 @@ with a reason; it then ships and is listed under "needs a human" in the report:
 epl_waivers:
   - {code: Q2_straight, reason: the page is shaped like a tree}
 ```
+
+## Chapter by chapter
+
+`run --until-chapter N` takes chapters 1..N through drafting, TK resolution, fidelity, polish,
+typography and QA. The whole-book analysis (names, glossary, address grid) still runs first and
+covers every chapter. Run again with a larger N to continue: scenes already done keep their text,
+and the TK gate asks again for the new chapters. `status` shows the limit, and `export` waits until
+every chapter is translated. Put your answers in `overrides.yaml` after chapter 1 and they apply to
+the chapters that follow. `--review none` skips the stops.

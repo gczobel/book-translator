@@ -12,6 +12,7 @@ from pathlib import Path
 
 from book_translator import __version__
 from book_translator.build import SyncEdits, apply_synchronized_edits
+from book_translator.chapters import limit as chapter_limit
 from book_translator.config import STAGE_MODELS
 from book_translator.credits import EPUBLIBRE, Credits, add_credits_page, remove_branding
 from book_translator.epub import Epub, open_epub
@@ -52,7 +53,7 @@ def export(workspace: Path, validator: Validator | None = None) -> Path:
     """Build and validate the translated EPUB; returns its path in the workspace."""
     db = sqlite3.connect(workspace / DB_NAME)
     try:
-        _require_ready(db)
+        _require_ready(db, workspace)
         checker = validator or locate()
         source = open_epub(workspace / SOURCE_NAME)
         target = setting(db, "target") or "es"
@@ -84,10 +85,14 @@ def export(workspace: Path, validator: Validator | None = None) -> Path:
     return out
 
 
-def _require_ready(db: sqlite3.Connection) -> None:
+def _require_ready(db: sqlite3.Connection, workspace: Path) -> None:
     tables = {r[0] for r in db.execute("select name from sqlite_master where type = 'table'")}
     if not {"stages", "tks", "targets"} <= tables:
         raise ExportError("nothing to export yet: run `book-translator run` first")
+    reached = chapter_limit(db)
+    total = len(open_epub(workspace / SOURCE_NAME).book().chapters)
+    if reached is not None and reached < total:
+        raise ExportError(f"only chapters 1-{reached} are translated; run the rest first")
     try:
         if review_level(db) != "none":  # a hands-off book ships with its findings in the report
             require_qa_clean(db)

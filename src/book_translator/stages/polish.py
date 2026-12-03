@@ -15,6 +15,7 @@ from typing import Any
 from pydantic import BaseModel, model_validator
 
 from book_translator.bible import Bible
+from book_translator.chapters import limit as chapter_limit
 from book_translator.epub import Epub
 from book_translator.inline import EncodedBlock, InlineCodeError
 from book_translator.llm import LLM, LLMRequest
@@ -97,7 +98,7 @@ def polish(
 ) -> None:
     """Polish every scene not yet polished. A scene's changes are applied in one step."""
     done = {str(r[0]) for r in db.execute("select first_block from polished_scenes")}
-    all_scenes = scenes(source)
+    all_scenes = scenes(source, chapter_limit(db))
     for index, scene in enumerate(all_scenes):
         if scene.ids[0] in done:
             continue
