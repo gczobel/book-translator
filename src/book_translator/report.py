@@ -39,7 +39,7 @@ def _decisions(db: sqlite3.Connection) -> list[str]:
     return lines
 
 
-def _needs_a_human(db: sqlite3.Connection) -> list[str]:
+def _needs_a_human(db: sqlite3.Connection, waived: list[tuple[EplFinding, str]]) -> list[str]:
     lines = [
         f"- QA finding {check} in {block}: {message}"
         for check, block, message in _rows(
@@ -52,6 +52,9 @@ def _needs_a_human(db: sqlite3.Connection) -> list[str]:
             db, "select stage, block, reason, category from unresolved_findings order by id"
         )
     ]
+    lines += [
+        f"- ePubLibre {f.code} in {f.where} waived by the owner: {reason}" for f, reason in waived
+    ]
     return lines
 
 
@@ -59,11 +62,13 @@ def _style_notes(style: list[EplFinding]) -> list[str]:
     return [f"- {f.code} in {f.where}: {f.message}" for f in style if f.severity == "warning"]
 
 
-def build_report(workspace: Path, style: list[EplFinding]) -> str:
+def build_report(
+    workspace: Path, style: list[EplFinding], waived: list[tuple[EplFinding, str]] | None = None
+) -> str:
     db = sqlite3.connect(workspace / DB_NAME)
     try:
         decided = _decisions(db)
-        needed = _needs_a_human(db)
+        needed = _needs_a_human(db, waived or [])
     finally:
         db.close()
     return "\n".join(

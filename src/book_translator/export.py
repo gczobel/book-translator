@@ -17,6 +17,7 @@ from book_translator.credits import EPUBLIBRE, Credits, add_credits_page, remove
 from book_translator.epub import Epub, open_epub
 from book_translator.epubcheck import Validator, locate
 from book_translator.gates import review_level
+from book_translator.overrides import load_overrides
 from book_translator.qa import QAFailedError, require_qa_clean, setting
 from book_translator.report import REPORT_NAME as BOOK_REPORT_NAME
 from book_translator.report import build_report
@@ -71,10 +72,14 @@ def export(workspace: Path, validator: Validator | None = None) -> Path:
     (workspace / REPORT_NAME).write_text(result.report, encoding="utf-8")
     style = check_epub(out)
     (workspace / EPL_REPORT_NAME).write_text(render(style), encoding="utf-8")
-    (workspace / BOOK_REPORT_NAME).write_text(build_report(workspace, style), encoding="utf-8")
+    reasons = {w.code: w.reason for w in load_overrides(workspace).epl_waivers}
+    waived = [(f, reasons[f.code]) for f in style if f.severity == "error" and f.code in reasons]
+    (workspace / BOOK_REPORT_NAME).write_text(
+        build_report(workspace, style, waived), encoding="utf-8"
+    )
     if not result.passed:
         raise ValidationFailedError(result.report)
-    if errors := [f for f in style if f.severity == "error"]:
+    if errors := [f for f in style if f.severity == "error" and f.code not in reasons]:
         raise EplStyleError(render(errors))
     return out
 

@@ -63,3 +63,15 @@ its source, and your `overrides.yaml` wins over all of it. The earlier book's En
 - Roles can be combined (repeat `--role`). `series` and `glossary-only` never touch the voice, and
   `tone` never touches names or terms, so they do not collide; where `series` and an owner override
   disagree, the override wins.
+
+## ePubLibre style errors
+
+The pipeline fixes the ePubLibre style errors it knows how to fix (typography, including spacing and
+special characters), and an export fails only on what is left. Text that is set a certain way on
+purpose, such as a page shaped like a picture, is the one case a person decides. Waive it by code,
+with a reason; it then ships and is listed under "needs a human" in the report:
+
+```yaml
+epl_waivers:
+  - {code: Q2_straight, reason: the page is shaped like a tree}
+```
