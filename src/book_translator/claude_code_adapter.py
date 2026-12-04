@@ -35,14 +35,26 @@ _PROBE_MODEL = "haiku"
 class BackendUnavailableError(Exception):
     """The `claude` CLI cannot answer now (not installed, signed out, or a plan limit was hit).
 
-    The run stops and can be resumed later: finished calls are cached.
+    The run stops and can be resumed later: finished calls are cached. `resume_at` is the epoch
+    second when the plan window resets, when it is known: `run --wait` sleeps until then.
     """
+
+    def __init__(self, message: str, resume_at: float | None = None) -> None:
+        super().__init__(message)
+        self.resume_at = resume_at
 
 
 @dataclass(frozen=True)
 class WindowUsage:
     percent: float  # of the 5-hour window
     resets: str  # local time the window resets, "" if unknown
+    resets_epoch: float | None = None  # the same moment as epoch seconds, when known
+
+
+def _epoch(value: object) -> float | None:
+    if not isinstance(value, int | float):
+        return None
+    return value / 1000 if value > 1e11 else float(value)
 
 
 def _local_time(epoch: object) -> str:
@@ -63,12 +75,18 @@ def _window_of(event: dict[str, object]) -> WindowUsage | None:
         return None
     top = info.get("utilization")
     if info.get("rateLimitType") == "five_hour" and isinstance(top, int | float):
-        return WindowUsage(float(top) * 100, _local_time(info.get("resetsAt")))
+        return WindowUsage(
+            float(top) * 100, _local_time(info.get("resetsAt")), _epoch(info.get("resetsAt"))
+        )
     windows = info.get("unifiedWindows")
     five = windows.get("five_hour") if isinstance(windows, dict) else None
     if not isinstance(five, dict) or not isinstance(five.get("utilization"), int | float):
         return None
-    return WindowUsage(float(five["utilization"]) * 100, _local_time(five.get("resetsAt")))
+    return WindowUsage(
+        float(five["utilization"]) * 100,
+        _local_time(five.get("resetsAt")),
+        _epoch(five.get("resetsAt")),
+    )
 
 
 # ---- the two fallbacks: each returns None when it cannot read the window
@@ -204,9 +222,11 @@ class ClaudeCodeAdapter:
             return
         if window.percent >= self._pause_at:
             resets = f" (resets {window.resets})" if window.resets else ""
+            self._window = None  # a resume (or a wait) reads the window again
             raise BackendUnavailableError(
                 f"your 5-hour plan window is at {window.percent:.0f}%, at or above the"
-                f" {self._pause_at:g}% pause line{resets}; raise the line with `run --pause-at`"
+                f" {self._pause_at:g}% pause line{resets}; raise the line with `run --pause-at`",
+                resume_at=window.resets_epoch,
             )
 
     def _call(self, model: str, instructions: str, request: LLMRequest) -> _Reply:

@@ -64,6 +64,13 @@ its source, and your `overrides.yaml` wins over all of it. The earlier book's En
   `tone` never touches names or terms, so they do not collide; where `series` and an owner override
   disagree, the override wins.
 
+## Waiting for the plan window
+
+With `--backend claude-code`, the run pauses when the plan's 5-hour window reaches `--pause-at`.
+`--wait` makes it sleep until the window resets (plus two minutes), then carry on by itself; it is
+on by default with `--review none` and off otherwise (`--no-wait` stops instead). It sleeps without
+holding the workspace lock. If the reset time is unknown, the run stops as before.
+
 ## A polish the model cannot get right
 
 In a hands-off run (`--review none`), a scene whose polish the model breaks three times (for
