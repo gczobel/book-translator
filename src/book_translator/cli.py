@@ -355,7 +355,9 @@ def _final_review(args: argparse.Namespace, adapter: Adapter | None) -> None:
         budget = Budget(ws / workspace.DB_NAME)
         llm = LLM(adapter, ws / workspace.DB_NAME, budget=budget)
         bible = Bible.model_validate_json(db.execute("select result from bible").fetchone()[0])
-        cards = final_review.build(db, llm, bible, STAGE_MODELS["final_review"])
+        cards = final_review.build(
+            db, llm, bible, STAGE_MODELS["final_review"], open_epub(ws / workspace.SOURCE_NAME)
+        )
     except BackendUnavailableError as exc:
         sys.exit(f"stopped: {exc}; nothing is lost, run again to resume")
     finally:
