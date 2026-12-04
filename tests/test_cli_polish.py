@@ -10,6 +10,7 @@ import pytest
 from book_translator import main
 from book_translator.epub import open_epub
 from book_translator.llm import LLMRequest, RawAnswer
+from book_translator.report import build_report
 from test_cli_bible_part2 import EPUB
 from test_cli_draft import scenes, source_ids
 from test_cli_fidelity import FidelityAdapter, no_edits, query, target_text
@@ -243,9 +244,7 @@ def test_the_report_lists_a_scene_kept_unpolished(tmp_path: Path) -> None:
     motifs = [{"name": "quiet evening", "locked_rendering": "quiet evening"}]
     ws = hands_off_run(tmp_path, PolishAdapter(always_varies(block), motifs=motifs))
 
-    main(["export", str(ws)])
-
-    report = (ws / "report.md").read_text()
+    report = build_report(ws, [])
     assert "kept-unpolished" in report
     assert "quiet evening" in report
 
