@@ -18,6 +18,10 @@ Read `GLOSSARY.md` before naming any concept in a plan or ticket: the term may a
 ### Checks
 
 Run the checks as `.github/workflows/ci.yml` does: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `uv run pytest`.
+`git push` runs them through `.githooks/pre-push` (switch the hooks on with `git config core.hooksPath .githooks`).
+Merge a green pull request with `scripts/merge-when-green PR [ISSUE]`.
+A ticket that changes a stage, the run or a backend also needs the real-model smoke run: `docs/agents/real-run-smoke.md`.
+Per-book settings and run options (`overrides.yaml`, `--wait`, references, waivers): `docs/reference/book-settings.md`. A run's log: `WS/logs/run.log`.
 
 ## Privacy of the test books (MUST)
 

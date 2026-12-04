@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import logging
 import os
 import sqlite3
 import sys
@@ -9,6 +10,7 @@ import time
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
+from typing import NoReturn
 
 from book_translator import workspace
 from book_translator.budget import CapReachedError, set_cap
@@ -59,6 +61,7 @@ from book_translator.llm import (
 )
 from book_translator.overrides import Overrides, OverridesError, load_overrides, write_overrides
 from book_translator.progress import Progress
+from book_translator.progress import logger as progress_logger
 from book_translator.pydantic_ai_adapter import PydanticAIAdapter
 from book_translator.qa import WaiverError, print_report, unwaive, waive
 from book_translator.reference import ROLES, ReferenceFileError, add_reference
@@ -248,6 +251,7 @@ def main(
             load_overrides(args.workspace)
         except OverridesError as exc:
             sys.exit(f"error: {exc}")
+        _log_to(args.workspace)
         waiting = _waits(args)
         try:
             while True:
@@ -260,17 +264,17 @@ def main(
                         raise
                     _wait_for(exc.resume_at)
         except workspace.WorkspaceBusyError as exc:
-            sys.exit(f"error: {exc}; wait for it to finish, or stop it, then run again")
+            _stop(f"error: {exc}; wait for it to finish, or stop it, then run again")
         except CapReachedError as exc:
-            sys.exit(f"stopped: {exc}")
+            _stop(f"stopped: {exc}")
         except InvalidOutputError as exc:
-            sys.exit(_invalid_message(exc, args.workspace))
+            _stop(_invalid_message(exc, args.workspace))
         except ModelRefusedError as exc:
-            sys.exit(_refused_message(exc, args.workspace))
+            _stop(_refused_message(exc, args.workspace))
         except BackendUnavailableError as exc:
-            sys.exit(f"stopped: {exc}; nothing is lost, run again to resume")
+            _stop(f"stopped: {exc}; nothing is lost, run again to resume")
         except OverridesError as exc:
-            sys.exit(f"error: {exc}")
+            _stop(f"error: {exc}")
         print_report(args.workspace)
     elif args.command == "approve":
         _approve(args.workspace, args.choices)
@@ -456,6 +460,26 @@ class _ProductionAdapter:
         return self._adapter.complete(request, key, attempt)
 
 
+def _log_to(path: Path) -> None:
+    """Send the run's progress lines to `logs/run.log` in the workspace, with a time on each."""
+    log = path / "logs" / "run.log"
+    log.parent.mkdir(exist_ok=True)
+    for old in list(progress_logger.handlers):  # one handler, however often `main` is called
+        progress_logger.removeHandler(old)
+        old.close()
+    handler = logging.FileHandler(log, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%Y-%m-%d %H:%M:%S"))
+    progress_logger.addHandler(handler)
+    progress_logger.setLevel(logging.INFO)
+    progress_logger.propagate = False
+
+
+def _stop(message: str) -> NoReturn:
+    """End the run with a message on the terminal, and in the log."""
+    progress_logger.info(message)
+    sys.exit(message)
+
+
 _WAIT_BUFFER = 120  # seconds past the reset, so the new window is surely open
 _NAP = 60
 _sleep = time.sleep
@@ -476,7 +500,9 @@ def _wait_for(resume_at: float) -> None:
     """Sleep in short naps until the plan window has reset, saying when the run goes on."""
     until = max(resume_at, time.time()) + _WAIT_BUFFER
     clock = datetime.fromtimestamp(until).astimezone().strftime("%H:%M")
-    print(f"[wait] the plan window is full; waiting until {clock} to carry on", flush=True)
+    line = f"[wait] the plan window is full; waiting until {clock} to carry on"
+    progress_logger.info(line)
+    print(line, flush=True)
     left = until - time.time()  # a run that wakes early just pauses and waits again
     while left > 0:
         _sleep(min(_NAP, left))

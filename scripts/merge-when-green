@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Merge a pull request once every check has passed, close its ticket, and update the local copy.
+# Usage: scripts/merge-when-green PR [ISSUE]
+# Refuses on any failed, cancelled or pending check (or when no check has reported). A pull request
+# into a branch other than the default does not close its ticket by itself, hence ISSUE.
+set -euo pipefail
+pr=${1:?usage: scripts/merge-when-green PR [ISSUE]}
+issue=${2:-}
+
+timeout 590 gh pr checks "$pr" --watch >/dev/null 2>&1 || true
+checks=$(gh pr checks "$pr" 2>&1 || true)
+states=$(printf '%s\n' "$checks" | awk -F'\t' '{print $2}')
+if [ -z "$states" ] || printf '%s\n' "$states" | grep -qE '^(fail|pending|cancel)'; then
+  printf '%s\n' "$checks" >&2
+  echo "not merging: the checks are not all green yet" >&2
+  exit 1
+fi
+
+base=$(gh pr view "$pr" --json baseRefName -q .baseRefName)
+gh pr merge "$pr" --merge
+if [ -n "$issue" ]; then gh issue close "$issue" -c "Done in #$pr."; fi
+git checkout -q "$base"
+git pull -q

@@ -23,7 +23,7 @@ Done when the mode is known.
 1. `init BOOK.epub --workspace WS --variety V` (ask for the variety when it is not given:
    peninsular, rioplatense or neutral, default neutral). Add `--yes` for hands-off.
 2. For involved mode, ask the owner for banned words, key terms (`term=rendering`) and a register
-   rule, and write them to `WS/overrides.yaml` (format: `docs/reference/overrides.md`).
+   rule, and write them to `WS/overrides.yaml` (format: `docs/reference/book-settings.md`).
 3. If the owner gives a reference text, pass it on `run`: `--reference FILE --role ROLE`, where ROLE
    is one of `tone`, `series`, `glossary-only`, `check`. Map the owner's words to the closest role,
    say which one you picked, and ask when none fits. A reference never supplies sentences.
@@ -32,7 +32,9 @@ Done when `WS/book.sqlite` exists and the overrides file holds the owner's answe
 
 ## 3. Run, and carry the gates
 
-1. `run WS` (add `--review none` for hands-off, `--until-chapter N` to go chapter by chapter).
+1. `run WS` (add `--review none` for hands-off, `--until-chapter N` to go chapter by chapter). A
+   hands-off run waits out a plan-window pause and carries on by itself; follow it in
+   `WS/logs/run.log`.
 2. When the run stops at a gate, read `WS/<gate>-review.yaml` (contract:
    `docs/reference/review-cards.md`) and publish the cards as an artifact page: one card per screen
    with its question, context, options and recommendation, and a button that shows the choices as
