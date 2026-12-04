@@ -45,6 +45,7 @@ from book_translator.stages.enrich import (
 from book_translator.stages.extract import Extraction, extraction_request
 from book_translator.stages.research import book_title, research
 from book_translator.stages.series import read_series
+from book_translator.stages.settle import settle
 from book_translator.stages.tone import describe as describe_tone
 from book_translator.style import (
     lexicon,  # noqa: F401  (registers the variety QA check)
@@ -100,7 +101,7 @@ def run(
         _analysis_gate(db, workspace, progress)
         _draft(db, workspace, llm, progress)
         _tk_resolution(db, workspace, llm, progress)
-        _tk_gate(db, workspace, progress)
+        _tk_gate(db, workspace, llm, progress)
         _fidelity(db, workspace, llm, progress)
         _polish(db, workspace, llm, progress)
         _post_polish_fidelity(db, workspace, llm, progress)
@@ -371,12 +372,19 @@ def _qa(db: sqlite3.Connection, workspace: Path, progress: Progress) -> None:
     progress.end(QA_STAGE)
 
 
-def _tk_gate(db: sqlite3.Connection, workspace: Path, progress: Progress) -> None:
+def _settled_together(db: sqlite3.Connection, llm: LLM) -> dict[str, str]:
+    """The renderings for TK cards that share a term, decided as one (a hands-off run)."""
+    bible = Bible.model_validate_json(db.execute("select result from bible").fetchone()[0])
+    open_ids = {str(r[0]) for r in db.execute("select id from tks where resolution is null")}
+    return settle(db, llm, bible, STAGE_MODELS["tk_resolution"], open_ids)
+
+
+def _tk_gate(db: sqlite3.Connection, workspace: Path, llm: LLM, progress: Progress) -> None:
     """Always stops after TK resolution, even with nothing escalated: it cannot be skipped."""
     gate = f"{TK_GATE} gate"
     hands_off = review_level(db) == "none"
     if _status(db, gate) == "waiting" and hands_off:
-        accept_tk_recommendations(db)
+        accept_tk_recommendations(db, _settled_together(db, llm))
         _set_status(db, gate, "approved")
         return
     if _status(db, gate) is not None:
@@ -387,7 +395,7 @@ def _tk_gate(db: sqlite3.Connection, workspace: Path, progress: Progress) -> Non
     progress.start(gate)
     write_tk_review(db, workspace)  # also in a hands-off run: the file shows what was decided
     if hands_off:
-        accept_tk_recommendations(db)
+        accept_tk_recommendations(db, _settled_together(db, llm))
         _set_status(db, gate, "approved")
     else:
         _set_status(db, gate, "waiting")
