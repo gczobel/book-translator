@@ -7,6 +7,11 @@ set -euo pipefail
 pr=${1:?usage: scripts/merge-when-green PR [ISSUE]}
 issue=${2:-}
 
+# Checks start a few seconds after a push; give them up to two minutes to show up.
+for _ in $(seq 24); do
+  [ -n "$(gh pr checks "$pr" 2>/dev/null)" ] && break
+  sleep 5
+done
 timeout 590 gh pr checks "$pr" --watch >/dev/null 2>&1 || true
 checks=$(gh pr checks "$pr" 2>&1 || true)
 states=$(printf '%s\n' "$checks" | awk -F'\t' '{print $2}')
