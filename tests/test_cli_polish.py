@@ -211,3 +211,51 @@ def test_polish_uses_the_model_configured_for_it(tmp_path: Path) -> None:
     run_to_the_end(tmp_path, adapter)
 
     assert {r.model for r in adapter.polish_requests} == {"anthropic:claude-sonnet-5-5"}
+
+
+def always_varies(block: str) -> Polisher:
+    return rewriting(block, [["It was a calm night."]] * 3)
+
+
+def hands_off_run(tmp_path: Path, adapter: PolishAdapter) -> Path:
+    ws = tmp_path / "ws"
+    main(["init", str(EPUB), "--workspace", str(ws), "--variety", "neutral"])
+    main(["run", str(ws), "--review", "none"], adapter=adapter)
+    return ws
+
+
+def test_hands_off_a_polish_that_keeps_breaking_a_locked_term_keeps_the_text_and_goes_on(
+    tmp_path: Path,
+) -> None:
+    block = source_ids()[1]
+    motifs = [{"name": "quiet evening", "locked_rendering": "quiet evening"}]
+
+    ws = hands_off_run(tmp_path, PolishAdapter(always_varies(block), motifs=motifs))
+
+    assert target_text(ws, block) == "It was a quiet evening."
+    assert query(ws, "select status from stages where stage = 'polish'") == [("done",)]
+    kept = query(ws, "select stage, category from unresolved_findings")
+    assert ("polish", "kept-unpolished") in kept
+
+
+def test_the_report_lists_a_scene_kept_unpolished(tmp_path: Path) -> None:
+    block = source_ids()[1]
+    motifs = [{"name": "quiet evening", "locked_rendering": "quiet evening"}]
+    ws = hands_off_run(tmp_path, PolishAdapter(always_varies(block), motifs=motifs))
+
+    main(["export", str(ws)])
+
+    report = (ws / "report.md").read_text()
+    assert "kept-unpolished" in report
+    assert "quiet evening" in report
+
+
+def test_with_a_person_in_the_loop_a_polish_that_keeps_failing_still_stops_the_run(
+    tmp_path: Path,
+) -> None:
+    block = source_ids()[1]
+    motifs = [{"name": "quiet evening", "locked_rendering": "quiet evening"}]
+    adapter = PolishAdapter(always_varies(block), motifs=motifs)
+
+    with pytest.raises(SystemExit):
+        run_to_the_end(tmp_path, adapter)

@@ -317,7 +317,13 @@ def _polish(db: sqlite3.Connection, workspace: Path, llm: LLM, progress: Progres
     bible = Bible.model_validate_json(db.execute("select result from bible").fetchone()[0])
     source = open_epub(workspace / SOURCE_NAME)
     polishing.polish(
-        db, llm, source, bible, STAGE_MODELS["polish"], progress.unit("polish", "scene")
+        db,
+        llm,
+        source,
+        bible,
+        STAGE_MODELS["polish"],
+        progress.unit("polish", "scene"),
+        keep_on_failure=review_level(db) == "none",
     )
     _set_status(db, "polish", "done")
     progress.end("polish")

@@ -64,6 +64,12 @@ its source, and your `overrides.yaml` wins over all of it. The earlier book's En
   `tone` never touches names or terms, so they do not collide; where `series` and an owner override
   disagree, the override wins.
 
+## A polish the model cannot get right
+
+In a hands-off run (`--review none`), a scene whose polish the model breaks three times (for
+example by rewording a locked term) is kept as the draft stage wrote it, and the report lists it
+under "needs a human" as `kept-unpolished`. With a person in the loop the run still stops and says why.
+
 ## ePubLibre style errors
 
 The pipeline fixes the ePubLibre style errors it knows how to fix (typography, including spacing and
