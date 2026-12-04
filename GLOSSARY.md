@@ -83,6 +83,8 @@ _Avoid_: theme, leitmotif, keyword
 **TK**:
 A spot the drafter could not settle confidently, recorded with candidates and a
 provisional rendering instead of a guess. A book can't be built while a TK is open.
+The name is publishing shorthand for "to come": a marker for a decision still missing.
+In plain words, a doubt that waits for an answer.
 _Avoid_: placeholder, todo, flag
 
 **Review gate**:
