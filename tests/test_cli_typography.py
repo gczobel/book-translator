@@ -243,7 +243,7 @@ def test_apostrophes_in_slurred_speech_are_not_reported_as_unpaired_quotes(
     ws, adapter = book
     cases = [
         "—No hay na’ de damas por aquí, dijo.",
-        "—P’a un asesino es muy poco —dijo.",
+        "—P’a un viaje así es poco —dijo.",
         "—Estaba to’… cansado, ¿sabes?",
         "—Vamos pa’l pueblo ahora mismo.",
         "Se lo dio to’ y se fue pa’ casa.",
