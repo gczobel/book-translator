@@ -53,6 +53,13 @@ Done when `status` reports no waiting gate and the QA stage has run.
 2. Read `WS/report.md` and tell the owner in plain words: what was decided automatically, what
    needs a person, and where the EPUB is.
 
+3. When "Needs a human" has items, offer the final review: `final-review WS`, then publish
+   `WS/final-review.yaml` as an artifact page (one card per kind, each finding with its text, the
+   model's verdict and suggested fix, and the buttons accept, fix with a typed answer, and rule),
+   with the answers saved where you can read them without a copy and paste. Write the answers to a
+   JSON file, run `finish WS --choices FILE`, then `export WS` again. Contract:
+   `docs/reference/review-cards.md`.
+
 Done when the EPUB exists and the report is summarised. Only the owner may decide the items under
 "Needs a human".
 
