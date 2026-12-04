@@ -142,10 +142,14 @@ def skip_analysis_review(db: sqlite3.Connection) -> None:
     mark_automatic(db, ANALYSIS)
 
 
-def accept_tk_recommendations(db: sqlite3.Connection) -> None:
-    """Unattended run: take every recommendation of the TK gate without writing a review file."""
+def accept_tk_recommendations(
+    db: sqlite3.Connection, settled: dict[str, str] | None = None
+) -> None:
+    """Unattended run: take every recommendation of the TK gate without writing a review file.
+
+    `settled` holds the cards decided together as one term; they use that choice instead."""
     cards, _ = review_content(db)
-    choices = {c.id: c.recommended for c in cards}
+    choices = {c.id: (settled or {}).get(c.id, c.recommended) for c in cards}
     record_choices(db, TK_GATE, choices)
     apply_tk(db, choices, resolver="automatic")
     mark_automatic(db, TK_GATE)

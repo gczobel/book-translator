@@ -71,6 +71,13 @@ With `--backend claude-code`, the run pauses when the plan's 5-hour window reach
 on by default with `--review none` and off otherwise (`--no-wait` stops instead). It sleeps without
 holding the workspace lock. If the reset time is unknown, the run stops as before.
 
+## One term, one rendering (hands-off)
+
+With `--review none`, TK cards whose term ends with another card's term ("gadget", "small
+gadget", "gadgets") are settled together in one model call: one base rendering, and the form of it
+that fits each sentence. A rendering already in the bible comes first. Terms that only share a
+modifier ("Harbor Guard", "Gate Guard") stay apart. Each result shows under "Decisions taken".
+
 ## A polish the model cannot get right
 
 In a hands-off run (`--review none`), a scene whose polish the model breaks three times (for
