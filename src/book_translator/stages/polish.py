@@ -18,7 +18,7 @@ from book_translator.bible import Bible
 from book_translator.chapters import limit as chapter_limit
 from book_translator.epub import Epub
 from book_translator.inline import EncodedBlock, InlineCodeError
-from book_translator.llm import LLM, LLMRequest
+from book_translator.llm import LLM, InvalidOutputError, LLMRequest
 from book_translator.progress import Tick, no_tick
 from book_translator.stages.context import bible_slice
 from book_translator.stages.fidelity import check_rewrite, scenes
@@ -50,6 +50,31 @@ def create_tables(db: sqlite3.Connection) -> None:
         " stage text not null, block text not null, position integer not null,"
         " old text not null, new text not null)"
     )
+    db.execute(
+        "create table if not exists unresolved_findings (id integer primary key autoincrement,"
+        " stage text not null, block text not null, position integer not null,"
+        " old text not null, new text not null, reason text not null, category text not null)"
+    )
+
+
+KEPT = "kept-unpolished"
+
+
+def keep_unpolished(db: sqlite3.Connection, first_block: str, exc: InvalidOutputError) -> None:
+    """Leave a scene as the draft stage wrote it and list it for a person; the run goes on."""
+    why = " ".join(exc.detail.split("Value error,")[-1].split("[type=")[0].split())
+    with db:
+        db.execute(
+            "insert into unresolved_findings"
+            " (stage, block, position, old, new, reason, category)"
+            " values ('polish', ?, 0, '', '', ?, ?)",
+            (
+                first_block,
+                f"the polish was refused three times and the scene was kept as it was: {why}",
+                KEPT,
+            ),
+        )
+        db.execute("insert into polished_scenes values (?)", (first_block,))
 
 
 def polish_schema(
@@ -95,8 +120,12 @@ def polish(
     bible: Bible,
     model: str,
     progress: Tick = no_tick,
+    keep_on_failure: bool = False,
 ) -> None:
-    """Polish every scene not yet polished. A scene's changes are applied in one step."""
+    """Polish every scene not yet polished. A scene's changes are applied in one step.
+
+    With `keep_on_failure` (a hands-off run), a scene whose polish the model cannot get right is
+    kept as it was and listed for a person, instead of stopping the run."""
     done = {str(r[0]) for r in db.execute("select first_block from polished_scenes")}
     all_scenes = scenes(source, chapter_limit(db))
     for index, scene in enumerate(all_scenes):
@@ -126,7 +155,19 @@ def polish(
             bible_slice=bible_slice(bible, shown, scene.chapter, scene.ids),
             source_text=json.dumps({"scene": view}),
         )
-        result = llm.call(request, polish_schema(scene.ids, targets, encoded, bible)).output
+        with db:  # a scene polished again loses its old "kept as it was" note
+            db.execute(
+                "delete from unresolved_findings where stage = 'polish' and block = ?",
+                (scene.ids[0],),
+            )
+        try:
+            result = llm.call(request, polish_schema(scene.ids, targets, encoded, bible)).output
+        except InvalidOutputError as exc:
+            if not keep_on_failure:
+                raise
+            keep_unpolished(db, scene.ids[0], exc)
+            progress(index + 1, len(all_scenes))
+            continue
         with db:
             for block in result.blocks:
                 for position, new in zip(sorted(targets[block.id]), block.texts, strict=True):
