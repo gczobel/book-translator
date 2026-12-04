@@ -16,13 +16,14 @@ import yaml
 from pydantic import BaseModel, model_validator
 
 from book_translator.bible import Bible
+from book_translator.epub import Epub
 from book_translator.llm import LLM, LLMRequest
 from book_translator.overrides import load_overrides, write_overrides
 from book_translator.qa import waive
 from book_translator.stages.context import bible_slice
 
 FILE = "final-review.yaml"
-PROMPT_VERSION = "final-review-v1"
+PROMPT_VERSION = "final-review-v2"
 KINDS = {
     "variety": "Words outside the chosen Spanish variety",
     "glossary": "A glossary term rendered another way",
@@ -36,7 +37,9 @@ _PROMPT = (
     "A QA check flagged this translated paragraph. Decide whether the finding is a false alarm "
     "(verdict fine) or the text should change (verdict fix). For a fix, give `old`: an exact span "
     "copied from the text, and `new`: its replacement, as short as possible. Say why in one short "
-    "sentence. Follow the bible: its glossary, address grid, variety and the owner's notes."
+    "sentence. You see the source paragraph and the bible slice for it: follow its glossary, "
+    "address grid, variety and the owner's notes. A short slice is not a reason to call a finding "
+    "fine."
 )
 
 
@@ -73,8 +76,17 @@ def _text_of(db: sqlite3.Connection, block: str) -> str:
     )
 
 
-def build(db: sqlite3.Connection, llm: LLM, bible: Bible, model: str) -> list[dict[str, Any]]:
-    """The cards for the open findings, each finding with its verdict."""
+def build(
+    db: sqlite3.Connection, llm: LLM, bible: Bible, model: str, source: Epub
+) -> list[dict[str, Any]]:
+    """The cards for the open findings, each finding with its verdict. The model sees the source
+    paragraph too, and the bible slice is picked from it (the bible's terms are English)."""
+    chapter_of = {
+        b.id: n
+        for n, chapter in enumerate(source.book().chapters)
+        for scene in chapter.scenes
+        for b in scene.blocks
+    }
     cards: dict[str, dict[str, Any]] = {}
     seen: dict[tuple[str, str], int] = {}
     for check, block, message in db.execute(
@@ -82,14 +94,16 @@ def build(db: sqlite3.Connection, llm: LLM, bible: Bible, model: str) -> list[di
     ).fetchall():
         n = seen[(check, block)] = seen.get((check, block), -1) + 1
         text = _text_of(db, block)
+        original = source.encode_block(block).text
         request = LLMRequest(
             stage="final_review",
             prompt_version=PROMPT_VERSION,
             model=model,
             prompt=_PROMPT,
-            bible_slice=bible_slice(bible, text, 0, []),
+            bible_slice=bible_slice(bible, original, chapter_of.get(block, 0), [block]),
             source_text=json.dumps(
-                {"finding": {"check": check, "message": message, "text": text}}, ensure_ascii=False
+                {"finding": {"check": check, "message": message, "source": original, "text": text}},
+                ensure_ascii=False,
             ),
         )
         verdict = llm.call(request, verdict_schema(text)).output
