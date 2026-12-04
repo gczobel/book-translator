@@ -12,8 +12,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import NoReturn
 
-from book_translator import workspace
-from book_translator.budget import CapReachedError, set_cap
+from book_translator import final_review, workspace
+from book_translator.bible import Bible
+from book_translator.budget import Budget, CapReachedError, set_cap
 from book_translator.chapters import set_limit
 from book_translator.claude_code_adapter import (
     DEFAULT_PAUSE_AT,
@@ -53,6 +54,7 @@ from book_translator.gates import (
 from book_translator.inline import InlineCodeError
 from book_translator.interview import defaults, interview
 from book_translator.llm import (
+    LLM,
     Adapter,
     InvalidOutputError,
     LLMRequest,
@@ -63,7 +65,7 @@ from book_translator.overrides import Overrides, OverridesError, load_overrides,
 from book_translator.progress import Progress
 from book_translator.progress import logger as progress_logger
 from book_translator.pydantic_ai_adapter import PydanticAIAdapter
-from book_translator.qa import WaiverError, print_report, unwaive, waive
+from book_translator.qa import WaiverError, print_report, run_qa, unwaive, waive
 from book_translator.reference import ROLES, ReferenceFileError, add_reference
 from book_translator.reference import stored as reference_setting
 from book_translator.report import REPORT_NAME as BOOK_REPORT_NAME
@@ -197,6 +199,18 @@ def _parser() -> argparse.ArgumentParser:
     unwaive_cmd.add_argument("workspace", type=Path)
     unwaive_cmd.add_argument("check", help="the check the finding was waived for")
     unwaive_cmd.add_argument("blocks", nargs="+", help="the block ids to reopen it for")
+    final_cmd = sub.add_parser(
+        "final-review",
+        help="group what still needs a person into cards, each finding with a suggested fix",
+    )
+    final_cmd.add_argument("workspace", type=Path)
+    final_cmd.add_argument("--backend", choices=("api", "claude-code"), default="api")
+    final_cmd.add_argument("--pause-at", type=float, default=DEFAULT_PAUSE_AT, metavar="PERCENT")
+    finish_cmd = sub.add_parser(
+        "finish", help="apply the answers of the final review (accept, fix, rule) and re-check"
+    )
+    finish_cmd.add_argument("workspace", type=Path)
+    finish_cmd.add_argument("--choices", type=Path, required=True, help="JSON of item id to answer")
     export_cmd = sub.add_parser("export", help="build the translated EPUB and validate it")
     export_cmd.add_argument("workspace", type=Path)
     evaluate_cmd = sub.add_parser(
@@ -278,6 +292,10 @@ def main(
         print_report(args.workspace)
     elif args.command == "approve":
         _approve(args.workspace, args.choices)
+    elif args.command == "final-review":
+        _final_review(args, adapter)
+    elif args.command == "finish":
+        _finish(args)
     elif args.command == "waive":
         _waive(args)
     elif args.command == "unwaive":
@@ -325,6 +343,46 @@ def _invalid_message(exc: InvalidOutputError, path: Path) -> str:
         f"{detail}\n{saved}\n"
         f"Work done so far is kept; resume with: book-translator run {path}"
     )
+
+
+def _final_review(args: argparse.Namespace, adapter: Adapter | None) -> None:
+    ws = args.workspace
+    if not (ws / workspace.DB_NAME).is_file():
+        sys.exit(f"error: not a workspace: {ws}")
+    adapter = adapter or _production_adapter(args.backend, args.pause_at)
+    db = sqlite3.connect(ws / workspace.DB_NAME)
+    try:
+        budget = Budget(ws / workspace.DB_NAME)
+        llm = LLM(adapter, ws / workspace.DB_NAME, budget=budget)
+        bible = Bible.model_validate_json(db.execute("select result from bible").fetchone()[0])
+        cards = final_review.build(db, llm, bible, STAGE_MODELS["final_review"])
+    except BackendUnavailableError as exc:
+        sys.exit(f"stopped: {exc}; nothing is lost, run again to resume")
+    finally:
+        db.close()
+    path = final_review.write(ws, cards)
+    count = sum(len(c["items"]) for c in cards)
+    print(f"{count} finding(s) in {len(cards)} card(s): {path}")
+
+
+def _finish(args: argparse.Namespace) -> None:
+    ws = args.workspace
+    if not (ws / workspace.DB_NAME).is_file():
+        sys.exit(f"error: not a workspace: {ws}")
+    db = sqlite3.connect(ws / workspace.DB_NAME)
+    try:
+        choices = json.loads(args.choices.read_text(encoding="utf-8"))
+        for line in final_review.apply(db, ws, choices):
+            print(line)
+        if not choices:
+            sys.exit("nothing to apply: the choices file is empty")
+        bible = Bible.model_validate_json(db.execute("select result from bible").fetchone()[0])
+        left = run_qa(db, open_epub(ws / workspace.SOURCE_NAME), bible)
+    except (final_review.ReviewError, WaiverError, json.JSONDecodeError) as exc:
+        sys.exit(f"error: {exc}")
+    finally:
+        db.close()
+    print(f"{len(left)} finding(s) still open after the re-check.")
 
 
 def _waive(args: argparse.Namespace) -> None:
