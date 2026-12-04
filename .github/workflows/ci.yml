@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 # Least privilege by default; each job asks for what it needs (ADR 0005).
 permissions: {}
@@ -25,6 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # the private-names check reads the PR's commit messages
       # uv is pinned by version and checksum so the runtime download can't bypass pinning.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
@@ -33,6 +35,25 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      # Test-book names stay out of the public repo (docs/agents/privacy.md). The deny-list is a
+      # repository secret; without it the check skips, and it prints file:line only.
+      - name: Private names in tracked files
+        env:
+          PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}
+        run: git ls-files -z | xargs -0 env PYTHONPATH=.github/scripts python3 -m privacy
+      - name: Private names in the pull request text
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PRIVATE_NAMES: ${{ secrets.PRIVATE_NAMES }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          PYTHONPATH=.github/scripts python3 -m privacy --label "PR title" --text "$PR_TITLE"
+          PYTHONPATH=.github/scripts python3 -m privacy --label "PR body" --text "$PR_BODY"
+          PYTHONPATH=.github/scripts python3 -m privacy --label "commit messages" \
+            --text "$(git log --format=%B "$BASE_SHA..$HEAD_SHA")"
 
   lint:
     name: lint
@@ -109,12 +130,21 @@ jobs:
           [[ -n "$RESULTS" ]] || exit 1
           for r in $RESULTS; do [[ "$r" == success ]] || exit 1; done
 
-  # Placeholder: filled in place when the translator's end-to-end tests land.
   run-e2e:
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     steps:
-      - run: echo "e2e placeholder; real end-to-end tests land with the translator"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # uv is pinned by version and checksum so the runtime download can't bypass pinning.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.21"
+          checksum: "8c88519b0ef0af9801fcdee419bbb12116bd9e6b18e162ae093c932d8b264050"
+      - run: uv sync --locked
+      - run: uv run pytest -m e2e
 
   e2e:
     name: e2e
@@ -131,12 +161,26 @@ jobs:
           [[ -n "$RESULTS" ]] || exit 1
           for r in $RESULTS; do [[ "$r" == success ]] || exit 1; done
 
-  # Placeholder: filled in place when the translator produces EPUBs to validate.
   run-epubcheck:
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     steps:
-      - run: echo "epubcheck placeholder; EPUB validation lands with the translator"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # uv is pinned by version and checksum so the runtime download can't bypass pinning.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.21"
+          checksum: "8c88519b0ef0af9801fcdee419bbb12116bd9e6b18e162ae093c932d8b264050"
+      - run: uv sync --locked
+      - name: Install epubcheck (pinned by version and checksum in the script)
+        run: |
+          . scripts/epubcheck.pin
+          scripts/install-epubcheck "$RUNNER_TEMP/ec"
+          echo "EPUBCHECK=$RUNNER_TEMP/ec/share/epubcheck/$EPUBCHECK_VERSION/epubcheck.jar" >> "$GITHUB_ENV"
+      - run: java -version && uv run pytest -m epubcheck
 
   epubcheck:
     name: epubcheck

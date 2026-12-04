@@ -83,6 +83,8 @@ _Avoid_: theme, leitmotif, keyword
 **TK**:
 A spot the drafter could not settle confidently, recorded with candidates and a
 provisional rendering instead of a guess. A book can't be built while a TK is open.
+The name is publishing shorthand for "to come": a marker for a decision still missing.
+In plain words, a doubt that waits for an answer.
 _Avoid_: placeholder, todo, flag
 
 **Review gate**:
@@ -96,3 +98,10 @@ _Avoid_: checkpoint, approval step
 An existing published translation of a test book, used only to judge the
 quality of our output, never as input to translating it.
 _Avoid_: gold standard, ground truth
+
+**Reference**:
+A text the owner supplies for the book being translated, with a role (today: tone).
+It feeds the book bible (the voice, later names and terms) and never the sentences of
+the draft; each rule taken from it records its source. It stays in the workspace, never
+in git (ADR 0004, amended).
+_Avoid_: sample, model text
