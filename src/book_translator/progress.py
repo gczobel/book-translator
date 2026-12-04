@@ -1,10 +1,13 @@
 """Progress lines for `run`, on stderr so stdout stays clean. Nothing here touches stored data."""
 
+import logging
 import sys
 from collections.abc import Callable
 from typing import Protocol
 
 from book_translator.budget import Budget
+
+logger = logging.getLogger("book_translator.run")
 
 
 class Tick(Protocol):
@@ -61,6 +64,7 @@ class Progress:
         return Progress(budget, quiet=self._quiet)
 
     def _say(self, line: str) -> None:
+        logger.info(line)  # the workspace log gets every line, quiet or not
         if not self._quiet:
             print(line, file=sys.stderr, flush=True)
 

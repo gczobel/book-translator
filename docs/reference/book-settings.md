@@ -1,4 +1,4 @@
-# Owner overrides (`overrides.yaml`)
+# Book settings and run options (`overrides.yaml`, references, waiting, waivers)
 
 A per-book file in the workspace, next to `book.sqlite`. It holds the owner's decisions once, and
 every stage follows them, because they are merged into the stored book bible before the analysis
