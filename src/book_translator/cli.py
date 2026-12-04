@@ -5,7 +5,9 @@ import json
 import os
 import sqlite3
 import sys
+import time
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 
 from book_translator import workspace
@@ -39,7 +41,13 @@ from book_translator.export import (
 )
 from book_translator.fonts import FontCoverageError
 from book_translator.frontends import offline_html  # noqa: F401  (shows the cards as a page)
-from book_translator.gates import REVIEW_LEVELS, GateError, approve_waiting_gate, set_review
+from book_translator.gates import (
+    REVIEW_LEVELS,
+    GateError,
+    approve_waiting_gate,
+    review_level,
+    set_review,
+)
 from book_translator.inline import InlineCodeError
 from book_translator.interview import defaults, interview
 from book_translator.llm import (
@@ -151,6 +159,13 @@ def _parser() -> argparse.ArgumentParser:
         f" read from the claude-powernap plugin (default {DEFAULT_PAUSE_AT:g}; 0 turns it off)",
     )
     run_cmd.add_argument(
+        "--wait",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="when the plan window pauses the run, wait for its reset and carry on"
+        " (default: on with --review none, off otherwise)",
+    )
+    run_cmd.add_argument(
         "--backend",
         choices=("api", "claude-code"),
         default="api",
@@ -233,9 +248,17 @@ def main(
             load_overrides(args.workspace)
         except OverridesError as exc:
             sys.exit(f"error: {exc}")
+        waiting = _waits(args)
         try:
-            with workspace.locked(args.workspace):
-                run(args.workspace, adapter, search, Progress(None, quiet=args.quiet))
+            while True:
+                try:
+                    with workspace.locked(args.workspace):  # not held while it sleeps
+                        run(args.workspace, adapter, search, Progress(None, quiet=args.quiet))
+                    break
+                except BackendUnavailableError as exc:
+                    if not (waiting and exc.resume_at):
+                        raise
+                    _wait_for(exc.resume_at)
         except workspace.WorkspaceBusyError as exc:
             sys.exit(f"error: {exc}; wait for it to finish, or stop it, then run again")
         except CapReachedError as exc:
@@ -431,6 +454,33 @@ class _ProductionAdapter:
                 sys.exit(f"error: set {', '.join(missing)} in the environment to call the LLM")
             self._adapter = PydanticAIAdapter()
         return self._adapter.complete(request, key, attempt)
+
+
+_WAIT_BUFFER = 120  # seconds past the reset, so the new window is surely open
+_NAP = 60
+_sleep = time.sleep
+
+
+def _waits(args: argparse.Namespace) -> bool:
+    """Whether a pause should be waited out: the flag, else on for a hands-off run."""
+    if args.wait is not None:
+        return bool(args.wait)
+    db = sqlite3.connect(args.workspace / workspace.DB_NAME)
+    try:
+        return review_level(db) == "none"
+    finally:
+        db.close()
+
+
+def _wait_for(resume_at: float) -> None:
+    """Sleep in short naps until the plan window has reset, saying when the run goes on."""
+    until = max(resume_at, time.time()) + _WAIT_BUFFER
+    clock = datetime.fromtimestamp(until).astimezone().strftime("%H:%M")
+    print(f"[wait] the plan window is full; waiting until {clock} to carry on", flush=True)
+    left = until - time.time()  # a run that wakes early just pauses and waits again
+    while left > 0:
+        _sleep(min(_NAP, left))
+        left -= _NAP
 
 
 def _production_adapter(backend: str = "api", pause_at: float = DEFAULT_PAUSE_AT) -> Adapter:

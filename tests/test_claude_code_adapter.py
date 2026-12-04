@@ -279,3 +279,18 @@ def test_the_powernap_status_line_is_read() -> None:
     text = "enabled: True\n5h window: 6%  (source: endpoint, resets 2026-12-02 12:10AM IST)\n"
     assert parse_status(text) == WindowUsage(6.0, "2026-12-02 12:10AM IST")
     assert parse_status("5h window: unknown%  (source: unavailable, resets unknown)") is None
+
+
+def test_a_pause_carries_the_reset_time_and_the_next_call_reads_the_window_again(
+    tmp_path: Path,
+) -> None:
+    script = stub(tmp_path, GOOD, percent=55.0)
+    adapter = ClaudeCodeAdapter(command=str(script), pause_at=50)
+    with pytest.raises(BackendUnavailableError) as paused:
+        adapter.complete(make_request(), "key", 0)
+    assert paused.value.resume_at is not None
+
+    stub(tmp_path, GOOD, percent=3.0)  # the window has reset
+    adapter.complete(make_request(), "key", 1)
+
+    assert [c["stdin"] for c in calls(tmp_path)][-1] == "Hola."
